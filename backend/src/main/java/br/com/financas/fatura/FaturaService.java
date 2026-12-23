@@ -35,13 +35,14 @@ public class FaturaService {
     /**
      * @param vencimento null quando não se sabe, como em arquivos importados, que ficam agrupados por mês
      * @param ajustes    o que o total do banco tem além dos lançamentos: juros, antecipações, saldo anterior
-     * @param pago      pagamentos feitos entre o fechamento desta fatura e o da seguinte
+     * @param pago       na fechada, o que foi pago dela; na aberta, o que foi adiantado
      * @param falta     quanto da fatura fechada esses pagamentos não cobriram
      * @param previsto   parcelas que ainda vão entrar antes de a fatura aberta fechar
+     * @param semDetalhe limite que o banco já tomou sem dizer com qual compra; só na fatura aberta
      */
     public record Resumo(String mes, LocalDate vencimento, boolean aberta, BigDecimal total, BigDecimal parcelas,
                          BigDecimal compras, BigDecimal pix, BigDecimal ajustes, BigDecimal pago, BigDecimal falta,
-                         BigDecimal previsto) {
+                         BigDecimal previsto, BigDecimal semDetalhe) {
     }
 
     public record Previsao(String mes, BigDecimal total) {
@@ -55,16 +56,18 @@ public class FaturaService {
     }
 
     /** Uma fatura e o critério que diz quais lançamentos são dela. */
-    private record Periodo(String mes, LocalDate vencimento, boolean aberta, BigDecimal totalDoBanco,
+    private record Periodo(String mes, LocalDate vencimento, boolean aberta, BigDecimal totalDoBanco, BigDecimal pagoNoBanco,
                            Predicate<Transacao> contem, Predicate<Transacao> paga) {
     }
 
     private final TransacaoRepository transacoes;
     private final FaturaRepository faturas;
+    private final CartaoRepository cartoes;
 
-    public FaturaService(TransacaoRepository transacoes, FaturaRepository faturas) {
+    public FaturaService(TransacaoRepository transacoes, FaturaRepository faturas, CartaoRepository cartoes) {
         this.transacoes = transacoes;
         this.faturas = faturas;
+        this.cartoes = cartoes;
     }
 
     @Transactional(readOnly = true)
@@ -90,7 +93,10 @@ public class FaturaService {
 
         List<Resumo> resumos = periodos(doCartao, fechadas).stream()
             .map(p -> resumir(p, tudo, p.aberta() ? previsto : BigDecimal.ZERO))
-            .toList();
+            .collect(Collectors.toCollection(ArrayList::new));
+        if (!fechadas.isEmpty()) {
+            conferir(resumos, tudo, corte(doCartao, fechadas.getFirst()));
+        }
         return new Painel(resumos, parceladas,
             parceladas.stream().map(Compra::restante).reduce(BigDecimal.ZERO, BigDecimal::add),
             porFatura.entrySet().stream().filter(e -> e.getKey().isAfter(atual))
@@ -127,20 +133,21 @@ public class FaturaService {
         if (fechadas.isEmpty()) {
             YearMonth atual = YearMonth.now();
             doCartao.stream().map(t -> YearMonth.from(t.getData())).distinct().sorted(Comparator.reverseOrder())
-                .forEach(mes -> periodos.add(new Periodo(mes.toString(), null, mes.equals(atual), null,
+                .forEach(mes -> periodos.add(new Periodo(mes.toString(), null, mes.equals(atual), null, null,
                     t -> YearMonth.from(t.getData()).equals(mes), t -> YearMonth.from(t.getData()).equals(mes))));
             return periodos;
         }
         Fatura ultima = fechadas.getFirst();
         LocalDate corte = corte(doCartao, ultima);
-        periodos.add(new Periodo(YearMonth.from(ultima.getVencimento()).plusMonths(1).toString(), null, true, null,
-            t -> t.getFatura() == null && !t.getData().isBefore(corte), t -> false));
+        // Pendente e sem fatura ainda vai ser cobrado, por mais antigo que seja
+        periodos.add(new Periodo(YearMonth.from(ultima.getVencimento()).plusMonths(1).toString(), null, true, null, null,
+            t -> t.getFatura() == null && (t.isPendente() || !t.getData().isBefore(corte)), t -> false));
         LocalDate fechamentoSeguinte = LocalDate.MAX;
         for (Fatura f : fechadas) {
             LocalDate fechamento = corte(doCartao, f);
             LocalDate ate = fechamentoSeguinte;
             periodos.add(new Periodo(YearMonth.from(f.getVencimento()).toString(), f.getVencimento(), false,
-                f.getTotal(), t -> f.getVencimento().equals(t.getFatura()),
+                f.getTotal(), f.getPago(), t -> f.getVencimento().equals(t.getFatura()),
                 t -> t.getData().isAfter(fechamento) && !t.getData().isAfter(ate)));
             fechamentoSeguinte = fechamento;
         }
@@ -169,8 +176,31 @@ public class FaturaService {
         return porFatura;
     }
 
+    /**
+     * Fecha a conta da fatura aberta (a primeira) com o limite que o banco diz estar tomado. O que sobrar é
+     * compra que ele já reservou e ainda não enviou. Também separa o que foi pago além da fatura fechada.
+     */
+    private void conferir(List<Resumo> resumos, List<Transacao> tudo, LocalDate corte) {
+        Resumo aberta = resumos.get(0);
+        Resumo fechada = resumos.get(1);
+        BigDecimal pagoDesdeOCorte = tudo.stream().filter(t -> ehPagamento(t) && t.getData().isAfter(corte))
+            .map(Transacao::getValor).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal adiantado = pagoDesdeOCorte.subtract(fechada.total()).max(BigDecimal.ZERO);
+        BigDecimal semDetalhe = BigDecimal.ZERO;
+        List<Cartao> conhecidos = cartoes.findAll();
+        // Com mais de um cartão não dá para saber de qual é cada compra
+        if (conhecidos.size() == 1 && conhecidos.getFirst().getUsado() != null
+            && conhecidos.getFirst().getParcelasFuturas() != null) {
+            Cartao c = conhecidos.getFirst();
+            semDetalhe = c.getUsado().subtract(c.getParcelasFuturas()).subtract(fechada.falta())
+                .subtract(aberta.total()).add(adiantado).max(BigDecimal.ZERO);
+        }
+        resumos.set(0, new Resumo(aberta.mes(), aberta.vencimento(), true, aberta.total(), aberta.parcelas(),
+            aberta.compras(), aberta.pix(), aberta.ajustes(), adiantado, aberta.falta(), aberta.previsto(), semDetalhe));
+    }
+
     private static Resumo resumir(Periodo periodo, List<Transacao> tudo, BigDecimal previsto) {
-        BigDecimal pago = tudo.stream().filter(t -> ehPagamento(t) && periodo.paga().test(t))
+        BigDecimal pago = periodo.pagoNoBanco() != null ? periodo.pagoNoBanco() : tudo.stream().filter(t -> ehPagamento(t) && periodo.paga().test(t))
             .map(Transacao::getValor).reduce(BigDecimal.ZERO, BigDecimal::add);
         Map<Grupo, BigDecimal> somas = semPagamentos(tudo).stream().filter(periodo.contem())
             .collect(Collectors.groupingBy(FaturaService::grupo,
@@ -182,7 +212,8 @@ public class FaturaService {
         BigDecimal total = periodo.totalDoBanco() == null ? soma : periodo.totalDoBanco();
         return new Resumo(periodo.mes(), periodo.vencimento(), periodo.aberta(), total, parcelas, compras, pix,
             total.subtract(soma), pago,
-            periodo.totalDoBanco() == null ? BigDecimal.ZERO : total.subtract(pago).max(BigDecimal.ZERO), previsto);
+            periodo.totalDoBanco() == null ? BigDecimal.ZERO : total.subtract(pago).max(BigDecimal.ZERO), previsto,
+            BigDecimal.ZERO);
     }
 
     private static Grupo grupo(Transacao t) {

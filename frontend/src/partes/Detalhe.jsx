@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, X } from 'lucide-react';
-import { aplicarAosIguais, mudarCategoria } from '../api.js';
+import { aplicarAosIguais, buscarSugestoes, identificar, mudarCategoria } from '../api.js';
 import { IconeCategoria } from '../categorias.jsx';
 import { diaPorExtenso, parcelaDe, reais, separarDescricao } from '../formato.js';
 
@@ -11,19 +11,59 @@ const GRUPOS = [
   ['FORA_DO_TOTAL', 'Não contam nos totais'],
 ];
 
-/** Mostra um lançamento e deixa trocar a categoria, com opção de desfazer e de repetir nos iguais. */
+/** Mostra um lançamento, deixa dizer o que ele foi e trocar a categoria, com opção de desfazer e de repetir nos iguais. */
 export default function Detalhe({ transacao, categorias, aoMudar, aoFalhar, aoFechar }) {
   const janela = useRef(null);
   const [atual, setAtual] = useState(transacao.categoria);
   const [iguais, setIguais] = useState(null); // null: nada mudou ainda
   const [memorizado, setMemorizado] = useState(false);
   const [ocupado, setOcupado] = useState(false);
+  const [salvo, setSalvo] = useState({
+    anotacao: transacao.anotacao ?? '', pessoa: transacao.pessoa ?? '', fonte: transacao.fonte ?? '',
+  });
+  const [campos, setCampos] = useState(salvo);
+  const [acabouDeSalvar, setAcabouDeSalvar] = useState(false);
+  const [sugestoes, setSugestoes] = useState({ pessoas: [], fontes: [] });
+  const mudou = Object.keys(campos).some((c) => campos[c].trim() !== salvo[c]);
+  const entrou = transacao.valor > 0;
   const { titulo, detalhe } = separarDescricao(transacao.descricao);
   const nome = categorias.find((c) => c.codigo === atual).nome;
 
   useEffect(() => {
     janela.current.showModal();
+    // Sem as sugestões ainda dá para digitar
+    buscarSugestoes().then(setSugestoes).catch(() => {});
   }, []);
+
+  const preencher = (campo) => (e) => {
+    setAcabouDeSalvar(false);
+    setCampos({ ...campos, [campo]: e.target.value });
+  };
+
+  const gravar = async () => {
+    const limpos = Object.fromEntries(Object.entries(campos).map(([c, v]) => [c, v.trim()]));
+    await identificar(transacao.id, limpos);
+    setSalvo(limpos);
+    setCampos(limpos);
+    setAcabouDeSalvar(true);
+  };
+
+  const salvar = (e) => {
+    e.preventDefault();
+    executar(gravar);
+  };
+
+  // Fechar não descarta o que foi digitado
+  const fechar = async () => {
+    aoFechar();
+    if (!mudou) return;
+    try {
+      await identificar(transacao.id, campos);
+      await aoMudar();
+    } catch (e) {
+      aoFalhar(e);
+    }
+  };
 
   const executar = async (acao) => {
     setOcupado(true);
@@ -55,7 +95,7 @@ export default function Detalhe({ transacao, categorias, aoMudar, aoFalhar, aoFe
       ref={janela}
       className="detalhe"
       aria-labelledby="titulo-detalhe"
-      onClose={aoFechar}
+      onClose={fechar}
       onClick={(e) => e.target === janela.current && janela.current.close()}
     >
       <div className="detalhe-corpo">
@@ -73,6 +113,34 @@ export default function Detalhe({ transacao, categorias, aoMudar, aoFalhar, aoFe
         {transacao.pendente && <p className="secundario">Ainda em fatura aberta. O banco pode ajustar o valor.</p>}
         {detalhe && <p className="secundario descricao-completa">{transacao.descricao}</p>}
 
+        <form className="identificacao" onSubmit={salvar}>
+          <h3>Identificar</h3>
+          <label>
+            Descrição
+            <input value={campos.anotacao} maxLength={200} onChange={preencher('anotacao')}
+              placeholder={entrou ? 'Ex.: site da padaria' : 'Ex.: presente da minha mãe'} />
+          </label>
+          <label>
+            {entrou ? 'De quem veio' : 'Para onde foi'}
+            <input value={campos.pessoa} maxLength={120} list="sugestoes-pessoas" onChange={preencher('pessoa')}
+              placeholder={entrou ? 'Ex.: cliente, minha irmã' : 'Ex.: João, aluguel, outra conta'} />
+          </label>
+          {!entrou && (
+            <label>
+              De onde saiu o dinheiro
+              <input value={campos.fonte} maxLength={120} list="sugestoes-fontes" onChange={preencher('fonte')}
+                placeholder="Ex.: salário, freela, reserva" />
+            </label>
+          )}
+          <datalist id="sugestoes-pessoas">{sugestoes.pessoas.map((p) => <option key={p} value={p} />)}</datalist>
+          <datalist id="sugestoes-fontes">{sugestoes.fontes.map((f) => <option key={f} value={f} />)}</datalist>
+          <div className="acoes">
+            <button className="botao" disabled={ocupado || !mudou}>Salvar</button>
+            <span role="status">{acabouDeSalvar && <><Check size={18} aria-hidden="true" /> Salvo</>}</span>
+          </div>
+        </form>
+
+        <h3 className="titulo-categoria">Categoria</h3>
         {iguais !== null && (
           <div className="confirmacao" role="status">
             <p><Check size={18} aria-hidden="true" /> {memorizado

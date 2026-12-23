@@ -26,14 +26,23 @@ public class Fatura {
     @Column(nullable = false, precision = 14, scale = 2)
     private BigDecimal total;
 
+    /** Pagamentos que o próprio banco ligou a esta fatura; null quando ele não informou nenhum. */
+    @Column(precision = 14, scale = 2)
+    private BigDecimal pago;
+
     protected Fatura() {
     }
 
     public Fatura(String id, String cartao, LocalDate vencimento, BigDecimal total) {
+        this(id, cartao, vencimento, total, null);
+    }
+
+    public Fatura(String id, String cartao, LocalDate vencimento, BigDecimal total, BigDecimal pago) {
         this.id = id;
         this.cartao = cartao;
         this.vencimento = vencimento;
         this.total = total;
+        this.pago = pago;
     }
 
     public String getId() {
@@ -50,5 +59,9 @@ public class Fatura {
 
     public BigDecimal getTotal() {
         return total;
+    }
+
+    public BigDecimal getPago() {
+        return pago;
     }
 }

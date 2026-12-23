@@ -53,7 +53,7 @@ public class ImportacaoService {
         Map<String, Categoria> aprendidas = regras.findAll().stream()
             .collect(Collectors.toMap(Regra::getEstabelecimento, Regra::getCategoria));
 
-        Map<String, Deque<Categoria>> deixadas = Map.of();
+        Map<String, Deque<Transacao>> deixadas = Map.of();
         if (origem == Origem.PLUGGY) {
             atualizarExistentes(lancamentos, chaves, aprendidas);
             deixadas = retirarPendentesSubstituidos(lancamentos, Set.copyOf(chaves));
@@ -71,12 +71,15 @@ public class ImportacaoService {
                 continue;
             }
             Categoria aprendida = aprendidas.get(Categorizador.estabelecimento(lancamento.descricao()));
-            Deque<Categoria> anterior = deixadas.get(lancamento.conta() + "|" + lancamento.valor());
-            if (aprendida == null && anterior != null) {
-                aprendida = anterior.poll(); // null quando já foram todas usadas
+            Deque<Transacao> retiradas = deixadas.get(lancamento.conta() + "|" + lancamento.valor());
+            Transacao anterior = retiradas == null ? null : retiradas.poll(); // null quando já foram todas usadas
+            Categoria categoria = aprendida != null ? aprendida
+                : anterior != null ? anterior.getCategoria() : Categorizador.sugerir(lancamento);
+            Transacao nova = new Transacao(chaves.get(i), lancamento, categoria, origem);
+            if (anterior != null) {
+                nova.identificar(anterior.getAnotacao(), anterior.getPessoa(), anterior.getFonte());
             }
-            novas.add(new Transacao(chaves.get(i), lancamento,
-                aprendida != null ? aprendida : Categorizador.sugerir(lancamento), origem));
+            novas.add(nova);
         }
         transacoes.saveAll(novas);
 
@@ -114,10 +117,10 @@ public class ImportacaoService {
 
     /**
      * Ao confirmar uma compra, o banco pode mudar a data ou a descrição, e ela chega como se fosse outra.
-     * Retira os pendentes que sumiram para a compra não contar duas vezes e devolve as categorias deles, por
-     * conta e valor, para a versão confirmada herdar.
+     * Retira os pendentes que sumiram para a compra não contar duas vezes e os devolve, por conta e valor,
+     * para a versão confirmada herdar a categoria e a identificação.
      */
-    private Map<String, Deque<Categoria>> retirarPendentesSubstituidos(List<Lancamento> lancamentos,
+    private Map<String, Deque<Transacao>> retirarPendentesSubstituidos(List<Lancamento> lancamentos,
                                                                        Set<String> chaves) {
         LocalDate inicio = lancamentos.stream().map(Lancamento::data).min(LocalDate::compareTo).orElseThrow();
         Set<Conta> contasLidas = lancamentos.stream().map(Lancamento::conta).collect(Collectors.toSet());
@@ -125,12 +128,12 @@ public class ImportacaoService {
             .filter(t -> t.getOrigem() == Origem.PLUGGY && contasLidas.contains(t.getConta())
                 && !t.getData().isBefore(inicio) && !chaves.contains(t.getChave()))
             .toList();
-        Map<String, Deque<Categoria>> categorias = new HashMap<>();
+        Map<String, Deque<Transacao>> porValor = new HashMap<>();
         for (Transacao t : sumiram) {
-            categorias.computeIfAbsent(t.getConta() + "|" + t.getValor(), c -> new ArrayDeque<>()).add(t.getCategoria());
+            porValor.computeIfAbsent(t.getConta() + "|" + t.getValor(), c -> new ArrayDeque<>()).add(t);
         }
         transacoes.deleteAll(sumiram);
-        return categorias;
+        return porValor;
     }
 
     private Map<String, Integer> contarDeOutraOrigem(List<Lancamento> lancamentos, List<String> chaves, Origem origem) {

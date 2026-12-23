@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Search, X } from 'lucide-react';
-import { reais, semAcento } from '../formato.js';
+import { faltaIdentificar, reais, semAcento } from '../formato.js';
 import Meses from '../partes/Meses.jsx';
 import { ListaPorDia } from '../partes/Lista.jsx';
 
@@ -16,18 +16,20 @@ const TIPOS = [
   ['FORA_DO_TOTAL', 'Faturas e outros'],
 ];
 
-/** filtro: { categoria?, tipo?, onde? } */
+/** filtro: { categoria?, tipo?, onde?, identificar? } */
 export default function Lancamentos({ resumo, transacoes, categoriaDe, filtro, aoFiltrar, aoEscolherMes, aoAbrir }) {
   const [busca, setBusca] = useState('');
-  const { categoria, tipo, onde } = filtro;
+  const { categoria, tipo, onde, identificar } = filtro;
 
   const procurado = semAcento(busca.trim());
+  const semIdentificacao = transacoes.filter(faltaIdentificar).length;
   const visiveis = transacoes.filter((t) =>
     (!categoria || t.categoria === categoria)
+    && (!identificar || faltaIdentificar(t))
     && (!onde || t.conta === onde)
     && (!tipo || categoriaDe[t.categoria].tipo === tipo)
-    && semAcento(`${t.descricao} ${categoriaDe[t.categoria].nome}`).includes(procurado));
-  const filtrando = Boolean(categoria || tipo || onde || procurado);
+    && semAcento(`${t.descricao} ${t.anotacao ?? ''} ${t.pessoa ?? ''} ${t.fonte ?? ''} ${categoriaDe[t.categoria].nome}`).includes(procurado));
+  const filtrando = Boolean(categoria || tipo || onde || identificar || procurado);
   // Pagamento de fatura e afins ficam fora da soma, a não ser quando são tudo o que está na lista
   const queContam = visiveis.filter((t) => categoriaDe[t.categoria].tipo !== 'FORA_DO_TOTAL');
   const total = (queContam.length > 0 ? queContam : visiveis).reduce((soma, t) => soma + t.valor, 0);
@@ -56,6 +58,10 @@ export default function Lancamentos({ resumo, transacoes, categoriaDe, filtro, a
             <button className="ficha" aria-pressed="true" aria-label={`Remover filtro ${categoriaDe[categoria].nome}`}
               onClick={() => alternar('categoria', categoria)}>{categoriaDe[categoria].nome} <X size={16} aria-hidden="true" /></button>
           )}
+          {(semIdentificacao > 0 || identificar) && (
+            <button className="ficha" aria-pressed={Boolean(identificar)}
+              onClick={() => alternar('identificar', true)}>Identificar ({semIdentificacao})</button>
+          )}
           {ONDE.map(([codigo, nome]) => (
             <button key={codigo} className="ficha" aria-pressed={onde === codigo} onClick={() => alternar('onde', codigo)}>{nome}</button>
           ))}
@@ -75,7 +81,7 @@ export default function Lancamentos({ resumo, transacoes, categoriaDe, filtro, a
         ? <ListaPorDia transacoes={visiveis} categoriaDe={categoriaDe} aoAbrir={aoAbrir} />
         : (
           <div className="nada">
-            <p>{filtrando ? 'Nenhum lançamento deste mês combina com o filtro.' : 'Nenhum lançamento neste mês.'}</p>
+            <p>{identificar && semIdentificacao === 0 ? 'Tudo identificado neste mês.' : filtrando ? 'Nenhum lançamento deste mês combina com o filtro.' : 'Nenhum lançamento neste mês.'}</p>
             {filtrando && <button className="botao" onClick={limpar}>Limpar filtros</button>}
           </div>
         )}

@@ -22,6 +22,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 
 import br.com.financas.extrato.Conta;
 import br.com.financas.extrato.Lancamento;
+import br.com.financas.fatura.Cartao;
+import br.com.financas.fatura.CartaoRepository;
 import br.com.financas.fatura.Fatura;
 import br.com.financas.fatura.FaturaRepository;
 import br.com.financas.transacao.ImportacaoService;
@@ -43,6 +45,9 @@ class FinancasApplicationTests {
 
     @Autowired
     private FaturaRepository faturas;
+
+    @Autowired
+    private CartaoRepository cartoes;
 
     private final HttpClient navegador = HttpClient.newBuilder().cookieHandler(new CookieManager()).build();
 
@@ -129,10 +134,14 @@ class FinancasApplicationTests {
         assertTrue(comPendente.contains("\"pendente\":true"), comPendente);
         String idPendente = comPendente.replaceFirst("(?s).*?\"id\":(\\d+).*", "$1"); // o mais recente
         pedir("PATCH", "/api/transacoes/" + idPendente + "/categoria", JSON, "{\"categoria\":\"SAUDE\"}");
+        assertEquals(204, pedir("PATCH", "/api/transacoes/" + idPendente + "/identificacao", JSON,
+            "{\"anotacao\":\" Remédio \",\"pessoa\":\"\",\"fonte\":\"Reserva\"}").statusCode());
+        assertEquals("{\"pessoas\":[],\"fontes\":[\"Reserva\"]}", pedir("GET", "/api/sugestoes", null, null).body());
         importacao.importar(List.of(compra("2026-12-01", "-1.00", "Outra"), compra("2026-12-11", "-33.00", "LOJA X SP")),
             Origem.PLUGGY);
         String confirmada = pedir("GET", "/api/transacoes?mes=2026-12", null, null).body();
         assertFalse(confirmada.contains("\"pendente\":true"), confirmada);
+        assertTrue(confirmada.contains("\"anotacao\":\"Remédio\",\"pessoa\":null,\"fonte\":\"Reserva\""), confirmada);
         assertTrue(pedir("GET", "/api/resumo", null, null).body().contains("{\"categoria\":\"SAUDE\",\"total\":33.00}"));
         // Composição das faturas
         faturas.save(new Fatura("f", "c", LocalDate.parse("2026-12-21"), new BigDecimal("500.00")));
@@ -140,6 +149,7 @@ class FinancasApplicationTests {
             cobranca("2026-11-13", "-370.00", "Notebook 9/10", 9, 10, "2026-12-21"),
             cobranca("2026-12-08", "-100.00", "Pix no crédito Fulano", null, null, "2026-12-21"),
             cobranca("2026-12-18", "350.00", "Pagamento recebido", null, null, null),
+            cobranca("2026-11-20", "-42.00", "Compra antiga que o banco ainda não cobrou", null, null, null),
             cobranca("2026-12-13", "-370.00", "Notebook 10/10", 10, 10, null)), Origem.PLUGGY);
         String painel = pedir("GET", "/api/faturas", null, null).body();
         assertTrue(painel.contains("\"mes\":\"2026-12\",\"vencimento\":\"2026-12-21\",\"aberta\":false,\"total\":500.00,"
@@ -148,7 +158,15 @@ class FinancasApplicationTests {
         String aberta = pedir("GET", "/api/faturas/2027-01", null, null).body();
         assertTrue(aberta.contains("\"grupo\":\"PARCELA\"") && aberta.contains("Notebook 10/10"), aberta);
 
+        assertTrue(aberta.contains("Compra antiga"), aberta);
         assertEquals("[]", pedir("GET", "/api/cartoes", null, null).body());
+
+        // Limite tomado = fatura aberta + parcelas futuras + o que falta da fechada + o que o banco não detalhou
+        BigDecimal totalAberto = new BigDecimal(painel.replaceFirst("(?s).*?\"aberta\":true,\"total\":([\\d.]+).*", "$1"));
+        cartoes.save(new Cartao("c", "Cartão", new BigDecimal("9000"), new BigDecimal("5000"), null,
+            totalAberto.add(new BigDecimal("1245.26")), new BigDecimal("1000.00"), null));
+        String conferido = pedir("GET", "/api/faturas", null, null).body();
+        assertTrue(conferido.contains("\"semDetalhe\":95.26"), conferido);
 
         assertEquals(204, pedir("POST", "/api/logout", null, null).statusCode());
         assertEquals(401, pedir("GET", "/api/resumo", null, null).statusCode());

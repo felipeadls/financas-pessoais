@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.net.URI;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
@@ -26,6 +27,7 @@ import org.springframework.web.client.RestClientResponseException;
 import br.com.financas.extrato.Conta;
 import br.com.financas.extrato.Lancamento;
 import br.com.financas.extrato.Texto;
+import br.com.financas.fatura.Cartao;
 import br.com.financas.fatura.Fatura;
 
 /** Lê contas e lançamentos na API da Pluggy. Só faz leitura: a API usada aqui não movimenta dinheiro. */
@@ -45,10 +47,22 @@ public class PluggyClient {
     record Credito(BigDecimal creditLimit, BigDecimal availableCreditLimit, String balanceDueDate) {
     }
 
-    record ContaPluggy(String id, String type, String owner, String taxNumber, String name, Credito creditData) {
+    record ContaPluggy(String id, String type, String owner, String taxNumber, String name, Credito creditData,
+                       BigDecimal balance) {
     }
 
-    record FaturaPluggy(String id, String dueDate, BigDecimal totalAmount) {
+    record Item(String lastUpdatedAt) {
+    }
+
+    record PagamentoDeFatura(BigDecimal amount) {
+    }
+
+    record FaturaPluggy(String id, String dueDate, BigDecimal totalAmount, List<PagamentoDeFatura> payments) {
+
+        BigDecimal pago() {
+            return payments == null || payments.isEmpty() ? null
+                : payments.stream().map(p -> p.amount().abs()).reduce(BigDecimal.ZERO, BigDecimal::add);
+        }
     }
 
     record Faturas(List<FaturaPluggy> results) {
@@ -119,9 +133,6 @@ public class PluggyClient {
         for (String item : itens) {
             for (ContaPluggy conta : ler("/accounts?itemId=" + item, chave, Contas.class).results()) {
                 Conta tipo = "CREDIT".equals(conta.type()) ? Conta.CARTAO_CREDITO : Conta.CONTA_CORRENTE;
-                if (tipo == Conta.CARTAO_CREDITO) {
-                    lerCartao(conta, chave, leitura);
-                }
                 List<TransacaoPluggy> recebidas = new ArrayList<>();
                 String proxima = "?accountId=" + conta.id() + "&dateFrom=" + desde;
                 for (int i = 0; proxima != null && i < LIMITE_DE_PAGINAS; i++) {
@@ -131,15 +142,7 @@ public class PluggyClient {
                 }
                 resumirNoRegistro(tipo, recebidas, hoje);
                 if (tipo == Conta.CARTAO_CREDITO) {
-                    try {
-                        diagnosticar(item, conta, chave, recebidas, leitura.faturas());
-                    } catch (RuntimeException e) {
-                        log.info("DIAG falhou {}", e.toString());
-                    }
-                } else {
-                    recebidas.stream().filter(t -> data(t.date()).isAfter(hoje.minusDays(75)) && t.description() != null
-                            && t.description().toLowerCase().contains("fatura"))
-                        .forEach(t -> log.info("DIAG conta fatura {} {} {}", data(t.date()), t.type(), t.amount()));
+                    lerCartao(item, conta, chave, recebidas, hoje, leitura);
                 }
                 Map<String, LocalDate> vencimentos = leitura.faturas().stream()
                     .collect(Collectors.toMap(Fatura::getId, Fatura::getVencimento, (a, x) -> a));
@@ -154,15 +157,21 @@ public class PluggyClient {
         return leitura;
     }
 
-    private void lerCartao(ContaPluggy conta, String chave, Leitura leitura) {
+    private void lerCartao(String item, ContaPluggy conta, String chave, List<TransacaoPluggy> recebidas,
+                           LocalDate hoje, Leitura leitura) {
         Credito c = conta.creditData();
+        BigDecimal parcelasFuturas = recebidas.stream().filter(t -> data(t.date()).isAfter(hoje))
+            .map(t -> "DEBIT".equals(t.type()) ? t.amount().abs() : t.amount().abs().negate())
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
         leitura.cartoes().add(new Cartao(conta.id(), conta.name(), c == null ? null : c.creditLimit(),
             c == null ? null : c.availableCreditLimit(),
-            c == null || c.balanceDueDate() == null ? null : LocalDate.parse(c.balanceDueDate().substring(0, 10))));
+            c == null || c.balanceDueDate() == null ? null : LocalDate.parse(c.balanceDueDate().substring(0, 10)),
+            conta.balance(), parcelasFuturas, atualizadoEm(item, chave)));
         try {
             ler("/bills?accountId=" + conta.id(), chave, Faturas.class).results().stream()
                 .filter(f -> f.dueDate() != null && f.totalAmount() != null)
-                .map(f -> new Fatura(f.id(), conta.id(), data(f.dueDate()), f.totalAmount()))
+                .map(f -> new Fatura(f.id(), conta.id(), data(f.dueDate()),
+                    f.totalAmount().setScale(2, RoundingMode.HALF_UP), f.pago()))
                 .forEach(leitura.faturas()::add);
         } catch (RestClientResponseException e) {
             // As faturas são um complemento: sem elas, as compras ainda precisam entrar
@@ -170,32 +179,15 @@ public class PluggyClient {
         }
     }
 
-    /** TEMPORÁRIO: valores e datas para conferir a fatura, sem nomes de lojas. */
-    @SuppressWarnings("unchecked")
-    private void diagnosticar(String item, ContaPluggy conta, String chave, List<TransacaoPluggy> ts, List<Fatura> faturas) {
-        Map<String, Object> i = ler("/items/" + item, chave, Map.class);
-        log.info("DIAG item status={} execucao={} atualizado={} produtos={}", i.get("status"), i.get("executionStatus"),
-            i.get("lastUpdatedAt"), i.get("statusDetail"));
-        Map<String, Object> c = ler("/accounts/" + conta.id(), chave, Map.class);
-        log.info("DIAG cartao balance={} credito={}", c.get("balance"), c.get("creditData"));
-        List<Map<String, Object>> bs = (List<Map<String, Object>>) ler("/bills?accountId=" + conta.id(), chave, Map.class).get("results");
-        bs.stream().sorted((a, x) -> String.valueOf(x.get("dueDate")).compareTo(String.valueOf(a.get("dueDate")))).limit(4)
-            .forEach(f -> {
-                f.keySet().removeIf(k -> k.toLowerCase().endsWith("id"));
-                log.info("DIAG fatura {}", f);
-            });
-        LocalDate desde = LocalDate.now().minusDays(48);
-        ts.stream().filter(t -> !data(t.date()).isBefore(desde)).sorted(java.util.Comparator.comparing(TransacaoPluggy::date)).forEach(t -> {
-            var p = t.creditCardMetadata();
-            String d = t.description() == null ? "" : t.description().toLowerCase();
-            String tipo = d.contains("pagamento") ? "PAGTO" : d.contains("parcelamento") ? "FAT-PARC" : d.contains("pix") ? "PIX"
-                : d.contains("juros") || d.contains("multa") || d.contains("iof") || d.contains("encargo") || d.contains("saldo")
-                    || d.contains("rotativo") ? "ENCARGO:" + d : "COMPRA";
-            log.info("DIAG tx {} {} {} {} {} parc={}/{} fatura={}", data(t.date()), t.date().substring(11, 16), t.status(), t.type(),
-                t.amount() + " " + tipo, p == null ? null : p.installmentNumber(), p == null ? null : p.totalInstallments(),
-                p == null || p.billId() == null ? null : faturas.stream().filter(f -> f.getId().equals(p.billId()))
-                    .map(f -> f.getVencimento().toString()).findFirst().orElse("?"));
-        });
+    /** Quando o banco entregou os dados à Pluggy; null se ela não disser. */
+    private Instant atualizadoEm(String item, String chave) {
+        try {
+            String quando = ler("/items/" + item, chave, Item.class).lastUpdatedAt();
+            return quando == null ? null : Instant.parse(quando);
+        } catch (RestClientResponseException e) {
+            log.warn("Pluggy: situação da conexão indisponível (HTTP {})", e.getStatusCode().value());
+            return null;
+        }
     }
 
     /** Só contagens, sem valores nem descrições, para entender o que o banco envia. */

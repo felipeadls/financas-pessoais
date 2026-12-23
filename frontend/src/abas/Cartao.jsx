@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { buscarItensDaFatura } from '../api.js';
 import { IconeCategoria } from '../categorias.jsx';
-import { diaCurto, mesComAno, mesCurto, nomeDoMes, reais, reaisCheios } from '../formato.js';
+import { dataEHora, diaCurto, mesComAno, mesCurto, nomeDoMes, reais, reaisCheios } from '../formato.js';
 import Numero from '../partes/Numero.jsx';
 import { Item } from '../partes/Lista.jsx';
 
@@ -30,6 +30,7 @@ function Linha({ cor, titulo, total, aberta, aoAlternar, children }) {
 
 function situacao(f) {
   if (f.aberta) {
+    if (f.pago >= 1) return `Aberta. Você já adiantou ${reais(f.pago)}.`;
     return f.previsto >= 1
       ? `Aberta. Até fechar, ainda entram ${reaisCheios(f.previsto)} de parcelas.`
       : 'Aberta. O total muda a cada compra.';
@@ -86,6 +87,7 @@ export default function Cartao({ painel, cartoes, categoriaDe, aoAbrir, aoFalhar
   };
   const positivos = LINHAS.map(([grupo, campo]) => [grupo, campo, Math.max(fatura[campo], 0)]);
   const soma = positivos.reduce((s, [, , v]) => s + v, 0);
+  const bancoEm = cartoes.map((c) => c.atualizadoEm).filter(Boolean).sort()[0];
   const comLimite = cartoes.filter((c) => c.limite > 0 && c.disponivel !== null);
 
   return (
@@ -103,6 +105,11 @@ export default function Cartao({ painel, cartoes, categoriaDe, aoAbrir, aoFalhar
         <h2>Fatura de {nomeDoMes(fatura.mes)}</h2>
         <Numero valor={fatura.total} className="fatura-valor" />
         <p>{situacao(fatura)}</p>
+        {fatura.aberta && fatura.semDetalhe >= 1 && (
+          <p className="falta">
+            Pode chegar a <strong className="numero">{reaisCheios(fatura.total + fatura.semDetalhe)}</strong>
+          </p>
+        )}
         {fatura.falta >= 1 && (
           <p className="falta">
             {fatura === painel.faturas.find((f) => !f.aberta)
@@ -133,11 +140,25 @@ export default function Cartao({ painel, cartoes, categoriaDe, aoAbrir, aoFalhar
             </p>
           </Linha>
         )}
+        {fatura.semDetalhe >= 1 && (
+          <Linha titulo="Ainda sem detalhe" total={fatura.semDetalhe} aberta={aberta === 'SEM_DETALHE'} aoAlternar={() => alternar('SEM_DETALHE')}>
+            <p className="linha-vazia">
+              O Nubank já descontou este valor do seu limite, mas ainda não informou de qual compra é. Não está somado na fatura acima.
+            </p>
+          </Linha>
+        )}
         {!fatura.aberta && fatura.pago > 0 && (
           <Linha titulo="Pagamentos feitos" total={fatura.pago} aberta={aberta === 'PAGAMENTO'}
             aoAlternar={() => alternar('PAGAMENTO')}>{lista('PAGAMENTO')}</Linha>
         )}
       </ul>
+
+      {fatura.aberta && bancoEm && (
+        <p className="secundario conferencia">
+          Total exato: <strong className="numero">{reais(fatura.total)}</strong>. Dados enviados pelo Nubank em {dataEHora(bancoEm)};
+          compras feitas depois disso ainda não aparecem.
+        </p>
+      )}
 
       <div className="duas-colunas">
         {painel.parceladas.length > 0 && (

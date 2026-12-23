@@ -44,6 +44,15 @@ export const mudarCategoria = (id, categoria) =>
     body: JSON.stringify({ categoria }),
   });
 
+export const identificar = (id, dados) =>
+  chamar(`/transacoes/${id}/identificacao`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(dados),
+  });
+
+export const buscarSugestoes = () => chamar('/sugestoes');
+
 export const aplicarAosIguais = (id) => chamar(`/transacoes/${id}/aplicar-aos-iguais`, { method: 'POST' });
 
 export const buscarSincronizacao = () => chamar('/sincronizacao');

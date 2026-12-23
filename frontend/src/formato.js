@@ -44,6 +44,11 @@ export function separarDescricao(original) {
     : { titulo: descricao, detalhe: '' };
 }
 
+const SEM_DONO = ['PIX', 'PIX_CREDITO', 'OUTROS', 'OUTRAS_ENTRADAS'];
+
+/** O banco não explica Pix e compras sem categoria; só a pessoa sabe o que foram. */
+export const faltaIdentificar = (t) => SEM_DONO.includes(t.categoria) && !t.anotacao && !t.pessoa && !t.fonte;
+
 export const semAcento = (texto) => texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 /** "5 de 12", do banco ou da própria descrição; vazio quando a compra não é parcelada. */

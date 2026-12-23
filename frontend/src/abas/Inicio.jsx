@@ -1,5 +1,5 @@
 import { ArrowDownLeft, CreditCard, Landmark, Send } from 'lucide-react';
-import { nomeDoMes, reais, reaisCheios } from '../formato.js';
+import { faltaIdentificar, nomeDoMes, reais, reaisCheios } from '../formato.js';
 import { IconeCategoria } from '../categorias.jsx';
 import Grafico from '../partes/Grafico.jsx';
 import Meses from '../partes/Meses.jsx';
@@ -25,6 +25,7 @@ export default function Inicio({ resumo, transacoes, categoriaDe, painel, aoEsco
   const noCartao = -somar(gastos.filter((t) => t.conta === 'CARTAO_CREDITO'));
   const faturaPaga = somar(transacoes.filter((t) => t.conta === 'CARTAO_CREDITO' && t.categoria === 'PAGAMENTO_FATURA'));
   const pendente = painel.faturas.find((f) => !f.aberta);
+  const semIdentificacao = transacoes.filter(faltaIdentificar).length;
   const comparacao = comparar(resumo);
 
   return (
@@ -60,6 +61,13 @@ export default function Inicio({ resumo, transacoes, categoriaDe, painel, aoEsco
         <Quadro cor="pix" Icone={Send} titulo="Pix enviado" valor={resumo.pixEnviado} nota="Não soma nos gastos"
           aoAbrir={() => aoIr('lancamentos', { categoria: 'PIX' })} />
       </div>
+
+      {semIdentificacao > 0 && (
+        <button className="convite" onClick={() => aoIr('lancamentos', { identificar: true })}>
+          <span><strong>{semIdentificacao} {semIdentificacao === 1 ? 'lançamento' : 'lançamentos'}</strong> sem identificação em {nomeDoMes(resumo.mes)}</span>
+          <span className="identificar">Identificar</span>
+        </button>
+      )}
 
       <div className="duas-colunas">
         {resumo.categorias.length > 0 && (

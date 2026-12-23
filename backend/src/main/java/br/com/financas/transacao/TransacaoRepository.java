@@ -26,6 +26,12 @@ public interface TransacaoRepository extends JpaRepository<Transacao, Long> {
 
     Optional<Transacao> findFirstByOrderByDataDesc();
 
+    @Query("select distinct t.pessoa from Transacao t where t.pessoa is not null order by t.pessoa")
+    List<String> pessoas();
+
+    @Query("select distinct t.fonte from Transacao t where t.fonte is not null order by t.fonte")
+    List<String> fontes();
+
     @Query("select t.chave from Transacao t where t.chave in :chaves")
     Set<String> chavesExistentes(@Param("chaves") Collection<String> chaves);
 }

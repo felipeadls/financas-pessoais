@@ -38,6 +38,9 @@ public class FinancasController {
     public record NovaCategoria(Categoria categoria) {
     }
 
+    public record Identificacao(String anotacao, String pessoa, String fonte) {
+    }
+
     public record Erro(String mensagem) {
     }
 
@@ -84,6 +87,17 @@ public class FinancasController {
     public TransacaoService.CategoriaMudada mudarCategoria(@PathVariable("id") Long id,
                                                            @RequestBody NovaCategoria nova) {
         return transacoes.mudarCategoria(id, nova.categoria());
+    }
+
+    @PatchMapping("/transacoes/{id}/identificacao")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void identificar(@PathVariable("id") Long id, @RequestBody Identificacao nova) {
+        transacoes.identificar(id, nova.anotacao(), nova.pessoa(), nova.fonte());
+    }
+
+    @GetMapping("/sugestoes")
+    public TransacaoService.Sugestoes sugestoes() {
+        return transacoes.sugestoes();
     }
 
     @PostMapping("/transacoes/{id}/aplicar-aos-iguais")

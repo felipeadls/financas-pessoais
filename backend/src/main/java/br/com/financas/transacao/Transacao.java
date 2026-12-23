@@ -62,6 +62,18 @@ public class Transacao {
     /** Vencimento da fatura fechada em que o lançamento entrou. */
     private LocalDate fatura;
 
+    // O que só o dono sabe; a leitura do banco nunca mexe nestes três
+    @Column(length = 200)
+    private String anotacao;
+
+    /** Para onde o dinheiro foi ou, numa entrada, de quem veio. */
+    @Column(length = 120)
+    private String pessoa;
+
+    /** De onde saiu o dinheiro usado: salário, reserva, um serviço prestado. */
+    @Column(length = 120)
+    private String fonte;
+
     protected Transacao() {
     }
 
@@ -84,6 +96,29 @@ public class Transacao {
         this.parcela = lancamento.parcela();
         this.totalParcelas = lancamento.totalParcelas();
         this.fatura = lancamento.fatura();
+    }
+
+    public void identificar(String anotacao, String pessoa, String fonte) {
+        this.anotacao = limpar(anotacao, 200);
+        this.pessoa = limpar(pessoa, 120);
+        this.fonte = limpar(fonte, 120);
+    }
+
+    private static String limpar(String texto, int maximo) {
+        String limpo = texto == null ? "" : texto.strip();
+        return limpo.isEmpty() ? null : limpo.substring(0, Math.min(limpo.length(), maximo));
+    }
+
+    public String getAnotacao() {
+        return anotacao;
+    }
+
+    public String getPessoa() {
+        return pessoa;
+    }
+
+    public String getFonte() {
+        return fonte;
     }
 
     public boolean isPendente() {

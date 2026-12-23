@@ -24,11 +24,13 @@ public class TransacaoService {
     private static final int MESES_NO_HISTORICO = 6;
 
     public record Item(Long id, LocalDate data, BigDecimal valor, String descricao, Conta conta, Categoria categoria,
-                       boolean pendente, Integer parcela, Integer totalParcelas) {
+                       boolean pendente, Integer parcela, Integer totalParcelas,
+                       String anotacao, String pessoa, String fonte) {
 
         public static Item de(Transacao t) {
             return new Item(t.getId(), t.getData(), t.getValor(), t.getDescricao(), t.getConta(), t.getCategoria(),
-                t.isPendente(), t.getParcela(), t.getTotalParcelas());
+                t.isPendente(), t.getParcela(), t.getTotalParcelas(),
+                t.getAnotacao(), t.getPessoa(), t.getFonte());
         }
     }
 
@@ -46,6 +48,10 @@ public class TransacaoService {
 
     /** iguais: quantos outros lançamentos são do mesmo estabelecimento. */
     public record CategoriaMudada(long iguais) {
+    }
+
+    /** Nomes já usados, para não digitar de novo. */
+    public record Sugestoes(List<String> pessoas, List<String> fontes) {
     }
 
     private final TransacaoRepository transacoes;
@@ -112,6 +118,16 @@ public class TransacaoService {
         Transacao transacao = buscar(id);
         transacao.mudarCategoria(categoria);
         return new CategoriaMudada(transacoes.countByEstabelecimento(transacao.getEstabelecimento()) - 1);
+    }
+
+    @Transactional
+    public void identificar(Long id, String anotacao, String pessoa, String fonte) {
+        buscar(id).identificar(anotacao, pessoa, fonte);
+    }
+
+    @Transactional(readOnly = true)
+    public Sugestoes sugestoes() {
+        return new Sugestoes(transacoes.pessoas(), transacoes.fontes());
     }
 
     /** Leva a categoria deste lançamento para todos do mesmo estabelecimento e memoriza para os próximos. */
