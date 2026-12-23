@@ -7,7 +7,6 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
-import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -141,12 +140,6 @@ public class PluggyClient {
                     .forEach(leitura.lancamentos()::add);
             }
         }
-        conferirFaturas(leitura.lancamentos(), leitura.faturas());
-        for (String marca : List.of("netflix", "prime")) {
-            log.info("Pluggy {}: {}", marca, leitura.lancamentos().stream()
-                .filter(l -> l.descricao().toLowerCase().contains(marca))
-                .map(l -> l.conta() + " " + YearMonth.from(l.data())).toList());
-        }
         return leitura;
     }
 
@@ -184,21 +177,6 @@ public class PluggyClient {
 
     private <T> T ler(String caminho, String chave, Class<T> tipo) {
         return http.get().uri(URI.create(url + caminho)).header("X-API-KEY", chave).retrieve().body(tipo);
-    }
-
-    /** Só a proporção, para saber se a composição da fatura explica o total que o banco informa. */
-    private static void conferirFaturas(List<Lancamento> lancamentos, List<Fatura> faturas) {
-        for (Fatura f : faturas) {
-            var itens = lancamentos.stream().filter(l -> f.getVencimento().equals(l.fatura())).toList();
-            BigDecimal tudo = itens.stream().map(l -> l.valor().negate()).reduce(BigDecimal.ZERO, BigDecimal::add);
-            BigDecimal debitos = itens.stream().map(l -> l.valor().negate()).filter(v -> v.signum() > 0)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-            if (f.getTotal().signum() > 0) {
-                log.info("Pluggy fatura {}: explica {}% só com compras e {}% com créditos e pagamentos", f.getVencimento(),
-                    debitos.multiply(BigDecimal.valueOf(100)).divide(f.getTotal(), 0, RoundingMode.HALF_UP),
-                    tudo.multiply(BigDecimal.valueOf(100)).divide(f.getTotal(), 0, RoundingMode.HALF_UP));
-            }
-        }
     }
 
     /** O sinal do valor muda entre conta e cartão; o campo type (DEBIT = saída) vale para os dois. */
