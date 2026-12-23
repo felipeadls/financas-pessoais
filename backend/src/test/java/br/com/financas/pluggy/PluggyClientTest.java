@@ -1,6 +1,8 @@
 package br.com.financas.pluggy;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
 import java.net.InetSocketAddress;
@@ -43,6 +45,28 @@ class PluggyClientTest {
                 ],"next":null}""";
             default -> null;
         };
+    }
+
+    private static boolean proprio(String descricao, String categoria, PluggyClient.Pagamento pagamento) {
+        var dona = new PluggyClient.ContaPluggy("c", "BANK", "José Exemplo da Silva", "111.222.333-44");
+        return PluggyClient.entreContasDaMesmaPessoa(new PluggyClient.TransacaoPluggy("2026-01-05T00:00:00Z",
+            descricao, BigDecimal.TEN, "DEBIT", "POSTED", categoria, pagamento), dona);
+    }
+
+    private static PluggyClient.Pagamento para(String nome, String documento) {
+        return new PluggyClient.Pagamento(null, new PluggyClient.Pessoa(nome,
+            documento == null ? null : new PluggyClient.Documento(documento)));
+    }
+
+    @Test
+    void reconheceTransferenciaEntreContasDaMesmaPessoa() {
+        assertTrue(proprio("Pix", "Same person transfer - PIX", null));
+        assertTrue(proprio("Pix", null, para(null, "11122233344")));
+        assertTrue(proprio("Pix", null, para("JOSE EXEMPLO DA SILVA", null)));
+        assertTrue(proprio("Transferência enviada|Jose Exemplo da Silva", null, null));
+
+        assertFalse(proprio("Transferência enviada|Maria da Silva", null, para("Maria da Silva", "99988877766")));
+        assertFalse(proprio("Pix", null, null));
     }
 
     @Test

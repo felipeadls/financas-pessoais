@@ -72,6 +72,9 @@ public final class Categorizador {
             || tem(texto, "dinheiro resgatado")) {
             return Categoria.INVESTIMENTOS;
         }
+        if (lancamento.proprio()) {
+            return Categoria.ENTRE_CONTAS;
+        }
         // Pix no crédito: o valor entra do cartão e sai em seguida. O gasto já está na fatura.
         if (entrada && tem(texto, "valor adicionado")) {
             return Categoria.ENTRE_CONTAS;

@@ -1,9 +1,27 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { aplicarAosIguais, buscarResumo, buscarSincronizacao, buscarTransacoes, importar, mudarCategoria, NaoAutenticado, sincronizar } from './api.js';
-import { dataEHora, mesComAno, nomeDoMes, reais, somarMes } from './formato.js';
-import Historico from './Historico.jsx';
-import Categorias from './Categorias.jsx';
-import Lancamentos from './Lancamentos.jsx';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ChartNoAxesColumn, House, Landmark, List, X } from 'lucide-react';
+import {
+  aplicarAosIguais, buscarResumo, buscarSincronizacao, buscarTransacoes, importar, mudarCategoria, NaoAutenticado,
+  sincronizar,
+} from './api.js';
+import Inicio from './abas/Inicio.jsx';
+import Lancamentos from './abas/Lancamentos.jsx';
+import Categorias from './abas/Categorias.jsx';
+import Banco from './abas/Banco.jsx';
+import Detalhe from './partes/Detalhe.jsx';
+import Importar from './partes/Importar.jsx';
+
+const ABAS = [
+  ['inicio', 'Início', House],
+  ['lancamentos', 'Lançamentos', List],
+  ['categorias', 'Categorias', ChartNoAxesColumn],
+  ['banco', 'Banco', Landmark],
+];
+
+const abaDoEndereco = () => {
+  const aba = window.location.hash.slice(1);
+  return ABAS.some(([codigo]) => codigo === aba) ? aba : 'inicio';
+};
 
 const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
@@ -15,15 +33,40 @@ function descreverImportacao({ arquivo, novas, repetidas, erro }) {
 }
 
 export default function Painel({ categorias, aoSair, aoExpirar }) {
+  const [aba, setAba] = useState(abaDoEndereco);
   const [resumo, setResumo] = useState(null);
   const [transacoes, setTransacoes] = useState([]);
   const [filtro, setFiltro] = useState(null);
-  const [aviso, setAviso] = useState(null); // { linhas, erro?, acao?: { texto, executar } }
-  const [ocupado, setOcupado] = useState(false);
+  const [aberto, setAberto] = useState(null);
+  const [aviso, setAviso] = useState(null); // { linhas, erro? }
+  const [importando, setImportando] = useState(false);
+  const [carregando, setCarregando] = useState(true);
   const [sincronizacao, setSincronizacao] = useState(null); // { configurada, sucessoEm, vencida }
   const [buscando, setBuscando] = useState(false);
   const jaIniciou = useRef(false);
   const pedidoAtual = useRef(0);
+  const categoriaDe = useMemo(() => Object.fromEntries(categorias.map((c) => [c.codigo, c])), [categorias]);
+
+  // A aba fica no endereço, então o botão Voltar do navegador funciona
+  useEffect(() => {
+    const trocar = () => {
+      setAba(abaDoEndereco());
+      window.scrollTo(0, 0);
+    };
+    window.addEventListener('hashchange', trocar);
+    return () => window.removeEventListener('hashchange', trocar);
+  }, []);
+
+  useEffect(() => {
+    if (!aviso || aviso.erro) return undefined;
+    const espera = setTimeout(() => setAviso(null), 7000);
+    return () => clearTimeout(espera);
+  }, [aviso]);
+
+  const irPara = (destino, categoria = null) => {
+    setFiltro(categoria);
+    window.location.hash = destino;
+  };
 
   const tratar = useCallback((e) => {
     if (e instanceof NaoAutenticado) aoExpirar();
@@ -32,6 +75,7 @@ export default function Painel({ categorias, aoSair, aoExpirar }) {
 
   const carregar = useCallback(async (mes) => {
     const pedido = ++pedidoAtual.current;
+    setCarregando(true);
     try {
       const novoResumo = await buscarResumo(mes);
       const novasTransacoes = await buscarTransacoes(novoResumo.mes);
@@ -40,6 +84,8 @@ export default function Painel({ categorias, aoSair, aoExpirar }) {
       setTransacoes(novasTransacoes);
     } catch (e) {
       tratar(e);
+    } finally {
+      if (pedido === pedidoAtual.current) setCarregando(false);
     }
   }, [tratar]);
 
@@ -47,7 +93,7 @@ export default function Painel({ categorias, aoSair, aoExpirar }) {
     setBuscando(true);
     try {
       const { novas } = await sincronizar();
-      setAviso({ linhas: [novas === 0 ? 'Nada de novo no banco.' : `${plural(novas, 'lançamento novo', 'lançamentos novos')} do banco.`] });
+      setAviso({ linhas: [novas === 0 ? 'Tudo em dia com o banco.' : `${plural(novas, 'lançamento novo', 'lançamentos novos')} do banco.`] });
       await carregar();
       setSincronizacao(await buscarSincronizacao());
     } catch (e) {
@@ -73,153 +119,107 @@ export default function Painel({ categorias, aoSair, aoExpirar }) {
     })();
   }, [carregar, buscarNoBanco, tratar]);
 
-  const irPara = (mes) => {
-    setFiltro(null);
-    carregar(mes);
-  };
-
   const enviarArquivos = async (arquivos) => {
     if (arquivos.length === 0) return;
-    setOcupado(true);
+    setImportando(true);
     try {
       const resultados = await importar(arquivos);
       setAviso({ linhas: resultados.map(descreverImportacao), erro: resultados.some((r) => r.erro) });
       const meses = resultados.map((r) => r.ultimoMes).filter(Boolean).sort();
-      if (meses.length > 0) irPara(meses.at(-1));
+      if (meses.length > 0) await carregar(meses.at(-1));
     } catch (e) {
       tratar(e);
     } finally {
-      setOcupado(false);
+      setImportando(false);
     }
   };
 
-  const trocarCategoria = async (transacao, codigo) => {
-    const nome = categorias.find((c) => c.codigo === codigo).nome;
+  const marcarComoMeu = async (transacao) => {
     try {
-      const { iguais } = await mudarCategoria(transacao.id, codigo);
+      const { iguais } = await mudarCategoria(transacao.id, 'ENTRE_CONTAS');
+      await aplicarAosIguais(transacao.id);
       await carregar(resumo.mes);
       setAviso({
-        linhas: [`${transacao.descricao} agora é ${nome}.`],
-        acao: {
-          texto: iguais > 0
-            ? `Mudar também ${plural(iguais, 'outro igual', 'outros iguais')} e os próximos`
-            : 'Usar sempre esta categoria',
-          executar: async () => {
-            try {
-              await aplicarAosIguais(transacao.id);
-              await carregar(resumo.mes);
-              setAviso({ linhas: [`Pronto. Os próximos já entram como ${nome}.`] });
-            } catch (e) {
-              tratar(e);
-            }
-          },
-        },
+        linhas: [iguais > 0
+          ? `Corrigido aqui e em mais ${plural(iguais, 'transferência igual', 'transferências iguais')}. As próximas também não contam como gasto.`
+          : 'Corrigido. As próximas para essa conta também não contam como gasto.'],
       });
     } catch (e) {
       tratar(e);
     }
   };
 
-  const botaoImportar = (
-    <label className="botao importar" aria-disabled={ocupado}>
-      {ocupado ? 'Importando…' : 'Importar extrato'}
-      <input
-        type="file"
-        multiple
-        accept=".ofx,.csv"
-        disabled={ocupado}
-        onChange={(e) => {
-          enviarArquivos([...e.target.files]);
-          e.target.value = '';
-        }}
-      />
-    </label>
-  );
-
-  const estadoDoBanco = sincronizacao?.configurada && (
-    <p className="banco">
-      {buscando ? 'Buscando no banco…' : (
-        <>
-          {sincronizacao.sucessoEm ? `Atualizado em ${dataEHora(sincronizacao.sucessoEm)}.` : 'Ainda não atualizado.'}{' '}
-          <button className="link" onClick={buscarNoBanco}>Atualizar agora</button>
-        </>
+  const avisoNaTela = (
+    <div className="avisos" role="status">
+      {aviso && (
+        <div className={aviso.erro ? 'aviso aviso-erro' : 'aviso'}>
+          <div>{aviso.linhas.map((linha) => <p key={linha}>{linha}</p>)}</div>
+          <button className="redondo" aria-label="Fechar aviso" onClick={() => setAviso(null)}><X size={20} /></button>
+        </div>
       )}
-    </p>
-  );
-
-  const avisoNaTela = aviso && (
-    <div className={aviso.erro ? 'aviso aviso-erro' : 'aviso'} role="status">
-      <div>
-        {aviso.linhas.map((linha) => <p key={linha}>{linha}</p>)}
-        {aviso.acao && <button className="link" onClick={aviso.acao.executar}>{aviso.acao.texto}</button>}
-      </div>
-      <button className="fechar" aria-label="Fechar aviso" onClick={() => setAviso(null)}>×</button>
     </div>
   );
 
-  if (!resumo) return <main className="pagina">{avisoNaTela}</main>;
-
-  if (!resumo.ultimoMes) {
+  if (!resumo) {
     return (
-      <main className="pagina vazio">
-        <h1>Comece pelo extrato do seu banco</h1>
-        <ol>
-          <li>No app do Nubank, abra a conta, toque em Pedir extrato e exporte em OFX ou CSV.</li>
-          <li>Exporte também a fatura do cartão. Sem ela, as compras no crédito não aparecem.</li>
-          <li>Escolha os arquivos aqui. Pode ser mais de um de uma vez.</li>
-        </ol>
-        {botaoImportar}
-        {estadoDoBanco}
+      <main className="centro">
+        {carregando
+          ? <p className="secundario">Carregando seus lançamentos…</p>
+          : <button className="botao" onClick={() => carregar()}>Tentar de novo</button>}
         {avisoNaTela}
       </main>
     );
   }
 
-  const nomeDoFiltro = filtro && categorias.find((c) => c.codigo === filtro).nome;
-  const visiveis = filtro ? transacoes.filter((t) => t.categoria === filtro) : transacoes;
-  const sobrou = resumo.entradas - resumo.gastos;
+  if (!resumo.ultimoMes) {
+    return (
+      <main className="vazio">
+        <h1>{buscando ? 'Buscando seus lançamentos no banco' : 'Comece pelo extrato do seu banco'}</h1>
+        {buscando ? <p className="secundario">A primeira busca traz os últimos 12 meses e pode levar um minuto.</p> : (
+          <>
+            <ol>
+              <li>No app do Nubank, abra a conta, toque em Pedir extrato e exporte em OFX ou CSV.</li>
+              <li>Exporte também a fatura do cartão. Sem ela, as compras no crédito não aparecem.</li>
+              <li>Escolha os arquivos aqui. Pode ser mais de um de uma vez.</li>
+            </ol>
+            <Importar ocupado={importando} aoEnviar={enviarArquivos} />
+            {sincronizacao?.configurada && <button className="link" onClick={buscarNoBanco}>Buscar no banco</button>}
+          </>
+        )}
+        {avisoNaTela}
+      </main>
+    );
+  }
+
+  const comuns = { resumo, transacoes, categoriaDe, aoEscolherMes: carregar, aoAbrir: setAberto, aoIr: irPara };
 
   return (
-    <main className="pagina">
-      <header className="topo">
-        <nav className="meses" aria-label="Mês">
-          <button aria-label="Mês anterior" disabled={resumo.mes <= resumo.primeiroMes}
-            onClick={() => irPara(somarMes(resumo.mes, -1))}>‹</button>
-          <span>{mesComAno(resumo.mes)}</span>
-          <button aria-label="Próximo mês" disabled={resumo.mes >= resumo.ultimoMes}
-            onClick={() => irPara(somarMes(resumo.mes, 1))}>›</button>
-        </nav>
-        {botaoImportar}
-        <button className="link" onClick={aoSair}>Sair</button>
-      </header>
+    <div className="app">
+      <nav className="abas" aria-label="Seções">
+        {ABAS.map(([codigo, nome, Icone]) => (
+          <a key={codigo} href={`#${codigo}`} aria-current={aba === codigo ? 'page' : undefined}
+            onClick={() => setFiltro(null)}>
+            <Icone size={24} aria-hidden="true" />
+            {nome}
+          </a>
+        ))}
+      </nav>
 
-      {estadoDoBanco}
+      <main className={`conteudo aba-${aba}`} aria-busy={carregando}>
+        {aba === 'inicio' && <Inicio {...comuns} aoMarcarComoMeu={marcarComoMeu} />}
+        {aba === 'lancamentos' && <Lancamentos {...comuns} filtro={filtro} aoFiltrar={setFiltro} />}
+        {aba === 'categorias' && <Categorias {...comuns} />}
+        {aba === 'banco' && (
+          <Banco sincronizacao={sincronizacao} buscando={buscando} aoBuscar={buscarNoBanco}
+            importando={importando} aoEnviar={enviarArquivos} aoSair={aoSair} />
+        )}
+      </main>
+
       {avisoNaTela}
-
-      <h1 className="frase">
-        Em {nomeDoMes(resumo.mes)} você gastou {reais(resumo.gastos)}
-        {resumo.entradas > 0 && <> e recebeu {reais(resumo.entradas)}</>}.
-      </h1>
-      {resumo.entradas > 0 && (
-        <p className="saldo">
-          {sobrou >= 0 ? `Sobraram ${reais(sobrou)}.` : `Faltaram ${reais(-sobrou)} para cobrir os gastos.`}
-        </p>
+      {aberto && (
+        <Detalhe key={aberto.id} transacao={aberto} categorias={categorias} aoFalhar={tratar}
+          aoMudar={() => carregar(resumo.mes)} aoFechar={() => setAberto(null)} />
       )}
-
-      <div className="colunas">
-        <div className="resumo">
-          <Historico meses={resumo.historico} atual={resumo.mes} aoEscolher={irPara} />
-          <Categorias gastos={resumo.categorias} categorias={categorias} filtro={filtro}
-            aoFiltrar={(codigo) => setFiltro(codigo === filtro ? null : codigo)} />
-        </div>
-        <section>
-          <div className="titulo-lista">
-            <h2>{nomeDoFiltro ?? 'Lançamentos'}</h2>
-            {filtro && <button className="link" onClick={() => setFiltro(null)}>Ver todos</button>}
-          </div>
-          <Lancamentos transacoes={visiveis} categorias={categorias} aoTrocar={trocarCategoria} />
-        </section>
-      </div>
-    </main>
+    </div>
   );
 }

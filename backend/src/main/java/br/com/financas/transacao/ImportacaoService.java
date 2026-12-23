@@ -26,6 +26,9 @@ public class ImportacaoService {
     public record Resultado(int novas, int repetidas, String ultimoMes) {
     }
 
+    private static final Set<Categoria> AUTOMATICAS =
+        Set.of(Categoria.PIX, Categoria.OUTRAS_ENTRADAS, Categoria.OUTROS);
+
     private final TransacaoRepository transacoes;
     private final RegraRepository regras;
 
@@ -46,6 +49,8 @@ public class ImportacaoService {
         Map<String, Categoria> aprendidas = regras.findAll().stream()
             .collect(Collectors.toMap(Regra::getEstabelecimento, Regra::getCategoria));
 
+        corrigirTransferenciasProprias(lancamentos, chaves, aprendidas);
+
         List<Transacao> novas = new ArrayList<>();
         for (int i = 0; i < lancamentos.size(); i++) {
             if (existentes.contains(chaves.get(i))) {
@@ -65,6 +70,26 @@ public class ImportacaoService {
 
         LocalDate ultima = lancamentos.stream().map(Lancamento::data).max(LocalDate::compareTo).orElseThrow();
         return new Resultado(novas.size(), lancamentos.size() - novas.size(), YearMonth.from(ultima).toString());
+    }
+
+    /**
+     * Um lançamento gravado antes de o banco informar que é entre contas da mesma pessoa conta como gasto
+     * ou entrada. Corrige só o que ainda está na categoria automática; escolhas do usuário não mudam.
+     */
+    private void corrigirTransferenciasProprias(List<Lancamento> lancamentos, List<String> chaves,
+                                                Map<String, Categoria> aprendidas) {
+        List<String> proprias = new ArrayList<>();
+        for (int i = 0; i < lancamentos.size(); i++) {
+            if (lancamentos.get(i).proprio()) {
+                proprias.add(chaves.get(i));
+            }
+        }
+        if (proprias.isEmpty()) {
+            return;
+        }
+        transacoes.findByChaveIn(proprias).stream()
+            .filter(t -> AUTOMATICAS.contains(t.getCategoria()) && !aprendidas.containsKey(t.getEstabelecimento()))
+            .forEach(t -> t.mudarCategoria(Categoria.ENTRE_CONTAS));
     }
 
     private Map<String, Integer> contarDeOutraOrigem(List<Lancamento> lancamentos, List<String> chaves, Origem origem) {

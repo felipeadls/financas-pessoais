@@ -1,6 +1,7 @@
 package br.com.financas;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
@@ -99,6 +100,15 @@ class FinancasApplicationTests {
         assertEquals(2, daPluggy.novas());
         assertEquals("{\"configurada\":false,\"sucessoEm\":null,\"vencida\":true}",
             pedir("GET", "/api/sincronizacao", null, null).body());
+
+        // Um Pix já gravado como gasto sai do total quando o banco informa que foi para a mesma pessoa
+        var pix = new Lancamento(Conta.CONTA_CORRENTE, LocalDate.parse("2026-12-07"), new BigDecimal("-5000.00"),
+            "Pix enviado", null);
+        importacao.importar(List.of(pix), Origem.PLUGGY);
+        assertTrue(pedir("GET", "/api/resumo", null, null).body().contains("\"categoria\":\"PIX\",\"total\":5000.00"));
+        importacao.importar(List.of(new Lancamento(pix.conta(), pix.data(), pix.valor(), pix.descricao(), null, true)),
+            Origem.PLUGGY);
+        assertFalse(pedir("GET", "/api/resumo", null, null).body().contains("\"PIX\""));
 
         assertEquals(204, pedir("POST", "/api/logout", null, null).statusCode());
         assertEquals(401, pedir("GET", "/api/resumo", null, null).statusCode());

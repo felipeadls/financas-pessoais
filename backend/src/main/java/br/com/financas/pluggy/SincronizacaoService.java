@@ -19,6 +19,9 @@ public class SincronizacaoService {
     private static final Logger log = LoggerFactory.getLogger(SincronizacaoService.class);
     private static final Duration INTERVALO_AUTOMATICO = Duration.ofHours(6);
 
+    /** Aumente quando a leitura passar a extrair algo novo: a próxima busca relê os 12 meses. */
+    private static final int VERSAO_DA_LEITURA = 2;
+
     /** sucessoEm é null enquanto nenhuma sincronização deu certo. */
     public record Situacao(boolean configurada, Instant sucessoEm, boolean vencida) {
     }
@@ -36,6 +39,7 @@ public class SincronizacaoService {
     public Situacao situacao() {
         var ultima = historico.findById(Sincronizacao.ID);
         boolean vencida = ultima.isEmpty()
+            || ultima.get().getSucessoEm() != null && !Integer.valueOf(VERSAO_DA_LEITURA).equals(ultima.get().getVersao())
             || ultima.get().getTentativaEm().isBefore(Instant.now().minus(INTERVALO_AUTOMATICO));
         return new Situacao(pluggy.configurado(), ultima.map(Sincronizacao::getSucessoEm).orElse(null), vencida);
     }
@@ -53,14 +57,19 @@ public class SincronizacaoService {
         if (!pluggy.configurado()) {
             throw new IllegalStateException("A conexão com a Pluggy ainda não foi configurada.");
         }
-        Instant sucessoAnterior = situacao().sucessoEm();
-        historico.save(new Sincronizacao(Instant.now(), sucessoAnterior));
+        var ultima = historico.findById(Sincronizacao.ID);
+        Instant sucessoAnterior = ultima.map(Sincronizacao::getSucessoEm).orElse(null);
+        Integer versaoAnterior = ultima.map(Sincronizacao::getVersao).orElse(null);
+        boolean relerTudo = sucessoAnterior == null || !Integer.valueOf(VERSAO_DA_LEITURA).equals(versaoAnterior);
+        historico.save(new Sincronizacao(Instant.now(), sucessoAnterior, versaoAnterior));
         LocalDate hoje = LocalDate.now();
-        LocalDate desde = sucessoAnterior == null ? hoje.minusMonths(12) : hoje.minusDays(45);
+        LocalDate desde = relerTudo ? hoje.minusMonths(12) : hoje.minusDays(45);
         try {
             List<Lancamento> lancamentos = pluggy.buscar(desde);
+            log.info("Pluggy: {} lançamentos lidos, {} entre contas da mesma pessoa", lancamentos.size(),
+                lancamentos.stream().filter(Lancamento::proprio).count());
             int novas = lancamentos.isEmpty() ? 0 : importacao.importar(lancamentos, Origem.PLUGGY).novas();
-            historico.save(new Sincronizacao(Instant.now(), Instant.now()));
+            historico.save(new Sincronizacao(Instant.now(), Instant.now(), VERSAO_DA_LEITURA));
             return novas;
         } catch (RuntimeException e) {
             log.error("A sincronização com a Pluggy falhou", e);

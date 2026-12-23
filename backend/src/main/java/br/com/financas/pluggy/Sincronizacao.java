@@ -22,16 +22,24 @@ public class Sincronizacao {
 
     private Instant sucessoEm;
 
+    /** Versão da leitura usada; null nas linhas anteriores a este campo. */
+    private Integer versao;
+
     protected Sincronizacao() {
     }
 
-    Sincronizacao(Instant tentativaEm, Instant sucessoEm) {
+    Sincronizacao(Instant tentativaEm, Instant sucessoEm, Integer versao) {
         this.tentativaEm = tentativaEm;
         this.sucessoEm = sucessoEm;
+        this.versao = versao;
     }
 
     Instant getTentativaEm() {
         return tentativaEm;
+    }
+
+    Integer getVersao() {
+        return versao;
     }
 
     Instant getSucessoEm() {

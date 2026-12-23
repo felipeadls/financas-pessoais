@@ -23,3 +23,17 @@ export function somarMes(mes, quantidade) {
   const total = ano * 12 + (m - 1) + quantidade;
   return `${Math.floor(total / 12)}-${String((total % 12) + 1).padStart(2, '0')}`;
 }
+
+export const diaCurto = (iso) => data(iso).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' }).replace('.', '');
+
+const TIPO_DE_OPERACAO = /^(transfer|compra|pagamento|pix|valor|boleto|d[ée]bito|estorno|reembolso)/i;
+
+/** "Compra no débito - Padaria Central" vira título "Padaria Central" e detalhe "Compra no débito". */
+export function separarDescricao(descricao) {
+  const partes = descricao.split(/\s+-\s+|\|/).map((p) => p.trim()).filter(Boolean);
+  return partes.length > 1 && TIPO_DE_OPERACAO.test(partes[0])
+    ? { titulo: partes[1], detalhe: partes[0] }
+    : { titulo: descricao, detalhe: '' };
+}
+
+export const semAcento = (texto) => texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
