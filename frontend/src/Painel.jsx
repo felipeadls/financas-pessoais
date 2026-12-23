@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChartNoAxesColumn, CreditCard, House, Landmark, List, X } from 'lucide-react';
 import {
-  aplicarAosIguais, buscarCartoes, buscarResumo, buscarSincronizacao, buscarTransacoes, importar, mudarCategoria, NaoAutenticado,
+  aplicarAosIguais, buscarCartoes, buscarParcelamentos, buscarResumo, buscarSincronizacao, buscarTransacoes, importar, mudarCategoria, NaoAutenticado,
   sincronizar,
 } from './api.js';
 import Inicio from './abas/Inicio.jsx';
@@ -39,6 +39,7 @@ export default function Painel({ categorias, aoSair, aoExpirar }) {
   const [resumo, setResumo] = useState(null);
   const [transacoes, setTransacoes] = useState([]);
   const [cartoes, setCartoes] = useState([]);
+  const [parcelamentos, setParcelamentos] = useState(null);
   const [filtro, setFiltro] = useState(null);
   const [aberto, setAberto] = useState(null);
   const [aviso, setAviso] = useState(null); // { linhas, erro? }
@@ -81,11 +82,14 @@ export default function Painel({ categorias, aoSair, aoExpirar }) {
     setCarregando(true);
     try {
       const novoResumo = await buscarResumo(mes);
-      const [novasTransacoes, novosCartoes] = await Promise.all([buscarTransacoes(novoResumo.mes), buscarCartoes()]);
+      const [novasTransacoes, novosCartoes, novosParcelamentos] = await Promise.all([
+        buscarTransacoes(novoResumo.mes), buscarCartoes(), buscarParcelamentos(),
+      ]);
       if (pedido !== pedidoAtual.current) return; // a pessoa já foi para outro mês
       setResumo(novoResumo);
       setTransacoes(novasTransacoes);
       setCartoes(novosCartoes);
+      setParcelamentos(novosParcelamentos);
     } catch (e) {
       tratar(e);
     } finally {
@@ -212,7 +216,7 @@ export default function Painel({ categorias, aoSair, aoExpirar }) {
       <main className={`conteudo aba-${aba}`} aria-busy={carregando}>
         {aba === 'inicio' && <Inicio {...comuns} aoMarcarComoMeu={marcarComoMeu} />}
         {aba === 'lancamentos' && <Lancamentos {...comuns} filtro={filtro} aoFiltrar={setFiltro} />}
-        {aba === 'cartao' && <Cartao {...comuns} cartoes={cartoes} />}
+        {aba === 'cartao' && <Cartao {...comuns} cartoes={cartoes} parcelamentos={parcelamentos} />}
         {aba === 'categorias' && <Categorias {...comuns} />}
         {aba === 'banco' && (
           <Banco sincronizacao={sincronizacao} buscando={buscando} aoBuscar={buscarNoBanco}

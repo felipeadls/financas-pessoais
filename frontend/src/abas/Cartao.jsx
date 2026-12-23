@@ -1,5 +1,6 @@
 import { diaCurto, nomeDoMes, reais } from '../formato.js';
 import Meses from '../partes/Meses.jsx';
+import Parcelas from '../partes/Parcelas.jsx';
 import { ListaPorDia } from '../partes/Lista.jsx';
 
 const FATURAS_VISIVEIS = 6;
@@ -18,7 +19,7 @@ function Limite({ cartao }) {
   );
 }
 
-export default function Cartao({ resumo, transacoes, categoriaDe, cartoes, aoEscolherMes, aoAbrir }) {
+export default function Cartao({ resumo, transacoes, categoriaDe, cartoes, parcelamentos, aoEscolherMes, aoAbrir }) {
   const doCartao = transacoes.filter((t) => t.conta === 'CARTAO_CREDITO');
   const gastos = doCartao.filter((t) => categoriaDe[t.categoria].tipo === 'GASTO');
   const total = gastos.reduce((soma, t) => soma - t.valor, 0);
@@ -58,6 +59,9 @@ export default function Cartao({ resumo, transacoes, categoriaDe, cartoes, aoEsc
         ))}
       </div>
 
+      <Parcelas parcelamentos={parcelamentos} />
+
+      <h2>Movimentação de {nomeDoMes(resumo.mes)}</h2>
       {doCartao.length > 0
         ? <ListaPorDia transacoes={doCartao} categoriaDe={categoriaDe} aoAbrir={aoAbrir} />
         : <p className="nada">Nenhuma compra no cartão em {nomeDoMes(resumo.mes)}.</p>}

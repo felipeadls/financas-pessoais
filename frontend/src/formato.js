@@ -28,8 +28,11 @@ export const diaCurto = (iso) => data(iso).toLocaleDateString('pt-BR', { day: 'n
 
 const TIPO_DE_OPERACAO = /^(transfer|compra|pagamento|pix|valor|boleto|d[ée]bito|estorno|reembolso)/i;
 
+const PARCELA_NO_FIM = /[\s\-|]*(?:parcela|parc\.?)?\s*\b\d{1,2}\s*(?:\/|de)\s*\d{1,2}\s*$/i;
+
 /** "Compra no débito - Padaria Central" vira título "Padaria Central" e detalhe "Compra no débito". */
-export function separarDescricao(descricao) {
+export function separarDescricao(original) {
+  const descricao = original.replace(PARCELA_NO_FIM, '').trim() || original;
   const partes = descricao.split(/\s+-\s+|\|/).map((p) => p.trim()).filter(Boolean);
   return partes.length > 1 && TIPO_DE_OPERACAO.test(partes[0])
     ? { titulo: partes[1], detalhe: partes[0] }
@@ -37,3 +40,10 @@ export function separarDescricao(descricao) {
 }
 
 export const semAcento = (texto) => texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+/** "5 de 12", do banco ou da própria descrição; vazio quando a compra não é parcelada. */
+export function parcelaDe({ parcela, totalParcelas, descricao }) {
+  if (totalParcelas > 1) return `${parcela} de ${totalParcelas}`;
+  const achado = descricao.match(/(?:parcela|parc\.?)\s*(\d{1,2})\s*(?:\/|de)\s*(\d{1,2})\s*$/i);
+  return achado ? `${Number(achado[1])} de ${Number(achado[2])}` : '';
+}

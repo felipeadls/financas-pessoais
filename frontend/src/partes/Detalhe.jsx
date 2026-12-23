@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, X } from 'lucide-react';
 import { aplicarAosIguais, mudarCategoria } from '../api.js';
 import { IconeCategoria } from '../categorias.jsx';
-import { diaPorExtenso, reais, separarDescricao } from '../formato.js';
+import { diaPorExtenso, parcelaDe, reais, separarDescricao } from '../formato.js';
 
 const GRUPOS = [
   ['GASTO', 'Gastos'],
@@ -66,8 +66,8 @@ export default function Detalhe({ transacao, categorias, aoMudar, aoFalhar, aoFe
         <p className="secundario">
           {diaPorExtenso(transacao.data)}, {transacao.conta === 'CARTAO_CREDITO' ? 'no cartão de crédito' : 'na conta'}
         </p>
-        {transacao.parcela && transacao.totalParcelas > 1 && (
-          <p className="secundario">Parcela {transacao.parcela} de {transacao.totalParcelas}</p>
+        {parcelaDe(transacao) && (
+          <p className="secundario">Parcela {parcelaDe(transacao)}</p>
         )}
         {transacao.pendente && <p className="secundario">Ainda em fatura aberta. O banco pode ajustar o valor.</p>}
         {detalhe && <p className="secundario descricao-completa">{transacao.descricao}</p>}

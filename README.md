@@ -70,6 +70,7 @@ Cada push na `main` publica uma versão nova. Se um teste falhar, a versão ante
 | `transacao` | Banco de dados, serviços e API |
 | `usuario` | Cadastro único e bloqueio após 5 senhas erradas |
 | `pluggy` | Busca automática no banco pelo Open Finance |
+| `parcelamento` | Junta as parcelas de cada compra e calcula o que falta |
 | `config` | Regras de acesso |
 
 - **Duplicados:** importar o mesmo período de novo só acrescenta o que falta, inclusive entre arquivo e busca automática.

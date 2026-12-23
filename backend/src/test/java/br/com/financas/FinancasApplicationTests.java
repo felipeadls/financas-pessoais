@@ -123,6 +123,8 @@ class FinancasApplicationTests {
         String confirmada = pedir("GET", "/api/transacoes?mes=2026-12", null, null).body();
         assertFalse(confirmada.contains("\"pendente\":true"), confirmada);
         assertTrue(pedir("GET", "/api/resumo", null, null).body().contains("{\"categoria\":\"SAUDE\",\"total\":33.00}"));
+        assertEquals("{\"restante\":0,\"compras\":[],\"proximosMeses\":[]}",
+            pedir("GET", "/api/parcelamentos", null, null).body());
         assertEquals("[]", pedir("GET", "/api/cartoes", null, null).body());
 
         assertEquals(204, pedir("POST", "/api/logout", null, null).statusCode());

@@ -160,6 +160,18 @@ button:disabled { cursor: default; opacity: .45; }
 .cartao-topo { display: grid; gap: 1rem; margin-bottom: 1.5rem; }
 .destaque { font: 700 2.1rem/1.15 'Bricolage Grotesque Variable', system-ui, sans-serif; letter-spacing: -.02em; }
 
+.parcelas { margin-bottom: 2rem; }
+.parcelas .cartao { margin-top: .6rem; }
+.parcelas h3 { margin-top: 1.25rem; font-size: 1rem; }
+.parcela { align-items: start; border-radius: 0; }
+.parcela:hover { background: none; }
+.parcela .item-texto { gap: .3rem; }
+.parcela .trilho { border-radius: 4px; background: var(--linha); overflow: hidden; margin: .1rem 0; }
+.parcela .trilho .barra { border-radius: 0; }
+.parcela-texto { color: var(--tinta-2); font-size: .95rem; }
+.item-parcela { font-size: .9rem; font-weight: 600; color: var(--acao); }
+.previsao li { padding: .7rem 1rem; }
+
 /* Detalhe do lançamento */
 .detalhe { width: min(34rem, 100%); max-width: none; max-height: 88dvh; margin: auto auto 0; padding: 0; border: 0; border-radius: 20px 20px 0 0; background: var(--papel); color: var(--tinta); }
 .detalhe::backdrop { background: rgb(8 20 32 / .55); }

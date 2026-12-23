@@ -50,6 +50,8 @@ export const buscarSincronizacao = () => chamar('/sincronizacao');
 
 export const buscarCartoes = () => chamar('/cartoes');
 
+export const buscarParcelamentos = () => chamar('/parcelamentos');
+
 export const sincronizar = () => chamar('/sincronizacao', { method: 'POST' });
 
 export function importar(arquivos) {
