@@ -9,11 +9,18 @@ import java.time.LocalDate;
  * @param idBanco identificador dado pelo banco; null quando o arquivo não traz
  * @param valor   negativo quando o dinheiro sai, positivo quando entra
  * @param proprio true quando quem paga e quem recebe são a mesma pessoa
+ * @param pendente true enquanto o banco pode mudar ou retirar, como uma compra em fatura aberta
+ * @param parcela número da parcela, ou null se não for parcelado
  */
 public record Lancamento(Conta conta, LocalDate data, BigDecimal valor, String descricao, String idBanco,
-                         boolean proprio) {
+                         boolean proprio, boolean pendente, Integer parcela, Integer totalParcelas) {
+
+    public Lancamento(Conta conta, LocalDate data, BigDecimal valor, String descricao, String idBanco,
+                      boolean proprio) {
+        this(conta, data, valor, descricao, idBanco, proprio, false, null, null);
+    }
 
     public Lancamento(Conta conta, LocalDate data, BigDecimal valor, String descricao, String idBanco) {
-        this(conta, data, valor, descricao, idBanco, false);
+        this(conta, data, valor, descricao, idBanco, false, false, null, null);
     }
 }

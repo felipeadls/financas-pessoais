@@ -1,6 +1,8 @@
 import { IconeCategoria } from '../categorias.jsx';
 import { diaPorExtenso, reais, separarDescricao } from '../formato.js';
 
+const parcelas = (t) => (t.parcela && t.totalParcelas > 1 ? `${t.parcela} de ${t.totalParcelas}` : '');
+
 export function Item({ transacao, categoria, aoAbrir }) {
   const { titulo, detalhe } = separarDescricao(transacao.descricao);
   const fora = categoria.tipo === 'FORA_DO_TOTAL';
@@ -11,7 +13,7 @@ export function Item({ transacao, categoria, aoAbrir }) {
         <IconeCategoria codigo={transacao.categoria} />
         <span className="item-texto">
           <span className="item-titulo">{titulo}</span>
-          <span className="item-detalhe">{categoria.nome}, {origem.toLowerCase()}</span>
+          <span className="item-detalhe">{[parcelas(transacao), categoria.nome, origem.toLowerCase()].filter(Boolean).join(', ')}</span>
         </span>
         <span className="item-valor">
           <span className={transacao.valor > 0 && !fora ? 'numero entrada' : 'numero'}>

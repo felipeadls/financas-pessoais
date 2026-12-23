@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChartNoAxesColumn, House, Landmark, List, X } from 'lucide-react';
+import { ChartNoAxesColumn, CreditCard, House, Landmark, List, X } from 'lucide-react';
 import {
-  aplicarAosIguais, buscarResumo, buscarSincronizacao, buscarTransacoes, importar, mudarCategoria, NaoAutenticado,
+  aplicarAosIguais, buscarCartoes, buscarResumo, buscarSincronizacao, buscarTransacoes, importar, mudarCategoria, NaoAutenticado,
   sincronizar,
 } from './api.js';
 import Inicio from './abas/Inicio.jsx';
 import Lancamentos from './abas/Lancamentos.jsx';
+import Cartao from './abas/Cartao.jsx';
 import Categorias from './abas/Categorias.jsx';
 import Banco from './abas/Banco.jsx';
 import Detalhe from './partes/Detalhe.jsx';
@@ -14,6 +15,7 @@ import Importar from './partes/Importar.jsx';
 const ABAS = [
   ['inicio', 'Início', House],
   ['lancamentos', 'Lançamentos', List],
+  ['cartao', 'Cartão', CreditCard],
   ['categorias', 'Categorias', ChartNoAxesColumn],
   ['banco', 'Banco', Landmark],
 ];
@@ -36,6 +38,7 @@ export default function Painel({ categorias, aoSair, aoExpirar }) {
   const [aba, setAba] = useState(abaDoEndereco);
   const [resumo, setResumo] = useState(null);
   const [transacoes, setTransacoes] = useState([]);
+  const [cartoes, setCartoes] = useState([]);
   const [filtro, setFiltro] = useState(null);
   const [aberto, setAberto] = useState(null);
   const [aviso, setAviso] = useState(null); // { linhas, erro? }
@@ -78,10 +81,11 @@ export default function Painel({ categorias, aoSair, aoExpirar }) {
     setCarregando(true);
     try {
       const novoResumo = await buscarResumo(mes);
-      const novasTransacoes = await buscarTransacoes(novoResumo.mes);
+      const [novasTransacoes, novosCartoes] = await Promise.all([buscarTransacoes(novoResumo.mes), buscarCartoes()]);
       if (pedido !== pedidoAtual.current) return; // a pessoa já foi para outro mês
       setResumo(novoResumo);
       setTransacoes(novasTransacoes);
+      setCartoes(novosCartoes);
     } catch (e) {
       tratar(e);
     } finally {
@@ -208,6 +212,7 @@ export default function Painel({ categorias, aoSair, aoExpirar }) {
       <main className={`conteudo aba-${aba}`} aria-busy={carregando}>
         {aba === 'inicio' && <Inicio {...comuns} aoMarcarComoMeu={marcarComoMeu} />}
         {aba === 'lancamentos' && <Lancamentos {...comuns} filtro={filtro} aoFiltrar={setFiltro} />}
+        {aba === 'cartao' && <Cartao {...comuns} cartoes={cartoes} />}
         {aba === 'categorias' && <Categorias {...comuns} />}
         {aba === 'banco' && (
           <Banco sincronizacao={sincronizacao} buscando={buscando} aoBuscar={buscarNoBanco}

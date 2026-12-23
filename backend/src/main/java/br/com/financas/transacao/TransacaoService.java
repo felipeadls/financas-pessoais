@@ -23,7 +23,8 @@ public class TransacaoService {
 
     private static final int MESES_NO_HISTORICO = 6;
 
-    public record Item(Long id, LocalDate data, BigDecimal valor, String descricao, Conta conta, Categoria categoria) {
+    public record Item(Long id, LocalDate data, BigDecimal valor, String descricao, Conta conta, Categoria categoria,
+                       boolean pendente, Integer parcela, Integer totalParcelas) {
     }
 
     public record GastoCategoria(Categoria categoria, BigDecimal total) {
@@ -52,7 +53,8 @@ public class TransacaoService {
     @Transactional(readOnly = true)
     public List<Item> listar(YearMonth mes) {
         return transacoes.findByDataBetweenOrderByDataDescIdDesc(mes.atDay(1), mes.atEndOfMonth()).stream()
-            .map(t -> new Item(t.getId(), t.getData(), t.getValor(), t.getDescricao(), t.getConta(), t.getCategoria()))
+            .map(t -> new Item(t.getId(), t.getData(), t.getValor(), t.getDescricao(), t.getConta(), t.getCategoria(),
+                t.isPendente(), t.getParcela(), t.getTotalParcelas()))
             .toList();
     }
 

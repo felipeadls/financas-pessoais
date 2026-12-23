@@ -20,7 +20,7 @@ public class SincronizacaoService {
     private static final Duration INTERVALO_AUTOMATICO = Duration.ofHours(6);
 
     /** Aumente quando a leitura passar a extrair algo novo: a próxima busca relê os 12 meses. */
-    private static final int VERSAO_DA_LEITURA = 2;
+    private static final int VERSAO_DA_LEITURA = 3;
 
     /** sucessoEm é null enquanto nenhuma sincronização deu certo. */
     public record Situacao(boolean configurada, Instant sucessoEm, boolean vencida) {
@@ -29,11 +29,16 @@ public class SincronizacaoService {
     private final PluggyClient pluggy;
     private final ImportacaoService importacao;
     private final SincronizacaoRepository historico;
+    private final CartaoRepository cartoes;
+    private final FaturaRepository faturas;
 
-    public SincronizacaoService(PluggyClient pluggy, ImportacaoService importacao, SincronizacaoRepository historico) {
+    public SincronizacaoService(PluggyClient pluggy, ImportacaoService importacao, SincronizacaoRepository historico,
+                                CartaoRepository cartoes, FaturaRepository faturas) {
         this.pluggy = pluggy;
         this.importacao = importacao;
         this.historico = historico;
+        this.cartoes = cartoes;
+        this.faturas = faturas;
     }
 
     public Situacao situacao() {
@@ -65,10 +70,13 @@ public class SincronizacaoService {
         LocalDate hoje = LocalDate.now();
         LocalDate desde = relerTudo ? hoje.minusMonths(12) : hoje.minusDays(45);
         try {
-            List<Lancamento> lancamentos = pluggy.buscar(desde);
+            var leitura = pluggy.buscar(desde);
+            List<Lancamento> lancamentos = leitura.lancamentos();
             log.info("Pluggy: {} lançamentos lidos, {} entre contas da mesma pessoa", lancamentos.size(),
                 lancamentos.stream().filter(Lancamento::proprio).count());
             int novas = lancamentos.isEmpty() ? 0 : importacao.importar(lancamentos, Origem.PLUGGY).novas();
+            cartoes.saveAll(leitura.cartoes());
+            faturas.saveAll(leitura.faturas());
             historico.save(new Sincronizacao(Instant.now(), Instant.now(), VERSAO_DA_LEITURA));
             return novas;
         } catch (RuntimeException e) {

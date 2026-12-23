@@ -66,6 +66,10 @@ export default function Detalhe({ transacao, categorias, aoMudar, aoFalhar, aoFe
         <p className="secundario">
           {diaPorExtenso(transacao.data)}, {transacao.conta === 'CARTAO_CREDITO' ? 'no cartão de crédito' : 'na conta'}
         </p>
+        {transacao.parcela && transacao.totalParcelas > 1 && (
+          <p className="secundario">Parcela {transacao.parcela} de {transacao.totalParcelas}</p>
+        )}
+        {transacao.pendente && <p className="secundario">Ainda em fatura aberta. O banco pode ajustar o valor.</p>}
         {detalhe && <p className="secundario descricao-completa">{transacao.descricao}</p>}
 
         {iguais !== null && (

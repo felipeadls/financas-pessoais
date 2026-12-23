@@ -20,6 +20,9 @@ export default function Inicio({ resumo, transacoes, categoriaDe, aoEscolherMes,
   const entreContas = transacoes
     .filter((t) => ['ENTRE_CONTAS', 'INVESTIMENTOS'].includes(t.categoria) && t.valor < 0)
     .reduce((soma, t) => soma - t.valor, 0);
+  const gastoEm = (conta) => transacoes
+    .filter((t) => t.conta === conta && categoriaDe[t.categoria].tipo === 'GASTO')
+    .reduce((soma, t) => soma - t.valor, 0);
   const comparacao = comparar(resumo);
 
   return (
@@ -39,6 +42,14 @@ export default function Inicio({ resumo, transacoes, categoriaDe, aoEscolherMes,
       </section>
 
       <dl className="balanco">
+        <div>
+          <dt>No cartão</dt>
+          <dd className="numero"><a href="#cartao">{reais(gastoEm('CARTAO_CREDITO'))}</a></dd>
+        </div>
+        <div>
+          <dt>Na conta</dt>
+          <dd className="numero">{reais(gastoEm('CONTA_CORRENTE'))}</dd>
+        </div>
         <div>
           <dt>Recebeu</dt>
           <dd className="numero">{reais(resumo.entradas)}</dd>

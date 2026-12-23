@@ -4,6 +4,11 @@ import { reais, semAcento } from '../formato.js';
 import Meses from '../partes/Meses.jsx';
 import { ListaPorDia } from '../partes/Lista.jsx';
 
+const ONDE = [
+  ['CARTAO_CREDITO', 'Cartão'],
+  ['CONTA_CORRENTE', 'Conta'],
+];
+
 const TIPOS = [
   [null, 'Todos'],
   ['GASTO', 'Gastos'],
@@ -14,18 +19,23 @@ const TIPOS = [
 export default function Lancamentos({ resumo, transacoes, categoriaDe, filtro, aoFiltrar, aoEscolherMes, aoAbrir }) {
   const [busca, setBusca] = useState('');
   const [tipo, setTipo] = useState(null);
+  const [onde, setOnde] = useState(null);
 
   const procurado = semAcento(busca.trim());
   const visiveis = transacoes.filter((t) =>
     (!filtro || t.categoria === filtro)
+    && (!onde || t.conta === onde)
     && (!tipo || categoriaDe[t.categoria].tipo === tipo)
     && semAcento(`${t.descricao} ${categoriaDe[t.categoria].nome}`).includes(procurado));
-  const filtrando = Boolean(filtro || tipo || procurado);
-  const total = visiveis.reduce((soma, t) => soma + t.valor, 0);
+  const filtrando = Boolean(filtro || tipo || onde || procurado);
+  // Pagamento de fatura e afins ficam fora da soma, a não ser quando são tudo o que está na lista
+  const queContam = visiveis.filter((t) => categoriaDe[t.categoria].tipo !== 'FORA_DO_TOTAL');
+  const total = (queContam.length > 0 ? queContam : visiveis).reduce((soma, t) => soma + t.valor, 0);
 
   const limpar = () => {
     setBusca('');
     setTipo(null);
+    setOnde(null);
     aoFiltrar(null);
   };
 
@@ -45,6 +55,12 @@ export default function Lancamentos({ resumo, transacoes, categoriaDe, filtro, a
         <div className="fichas" role="group" aria-label="Tipo de lançamento">
           {TIPOS.map(([codigo, nome]) => (
             <button key={nome} className="ficha" aria-pressed={tipo === codigo} onClick={() => setTipo(codigo)}>{nome}</button>
+          ))}
+        </div>
+        <div className="fichas" role="group" aria-label="Cartão ou conta">
+          {ONDE.map(([codigo, nome]) => (
+            <button key={codigo} className="ficha" aria-pressed={onde === codigo}
+              onClick={() => setOnde(onde === codigo ? null : codigo)}>{nome}</button>
           ))}
           {filtro && (
             <button className="ficha" aria-pressed="true" aria-label={`Remover filtro ${categoriaDe[filtro].nome}`}

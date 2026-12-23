@@ -4,7 +4,9 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -49,7 +51,11 @@ public class ImportacaoService {
         Map<String, Categoria> aprendidas = regras.findAll().stream()
             .collect(Collectors.toMap(Regra::getEstabelecimento, Regra::getCategoria));
 
-        corrigirTransferenciasProprias(lancamentos, chaves, aprendidas);
+        Map<String, Deque<Categoria>> deixadas = Map.of();
+        if (origem == Origem.PLUGGY) {
+            atualizarExistentes(lancamentos, chaves, aprendidas);
+            deixadas = retirarPendentesSubstituidos(lancamentos, Set.copyOf(chaves));
+        }
 
         List<Transacao> novas = new ArrayList<>();
         for (int i = 0; i < lancamentos.size(); i++) {
@@ -63,6 +69,10 @@ public class ImportacaoService {
                 continue;
             }
             Categoria aprendida = aprendidas.get(Categorizador.estabelecimento(lancamento.descricao()));
+            Deque<Categoria> anterior = deixadas.get(lancamento.conta() + "|" + lancamento.valor());
+            if (aprendida == null && anterior != null) {
+                aprendida = anterior.poll(); // null quando já foram todas usadas
+            }
             novas.add(new Transacao(chaves.get(i), lancamento,
                 aprendida != null ? aprendida : Categorizador.sugerir(lancamento), origem));
         }
@@ -73,23 +83,46 @@ public class ImportacaoService {
     }
 
     /**
-     * Um lançamento gravado antes de o banco informar que é entre contas da mesma pessoa conta como gasto
-     * ou entrada. Corrige só o que ainda está na categoria automática; escolhas do usuário não mudam.
+     * Completa o que já estava gravado: pendente que foi confirmado, número da parcela e transferência que o
+     * banco passou a identificar como entre contas da mesma pessoa. Categorias escolhidas pelo usuário não mudam.
      */
-    private void corrigirTransferenciasProprias(List<Lancamento> lancamentos, List<String> chaves,
-                                                Map<String, Categoria> aprendidas) {
-        List<String> proprias = new ArrayList<>();
-        for (int i = 0; i < lancamentos.size(); i++) {
-            if (lancamentos.get(i).proprio()) {
-                proprias.add(chaves.get(i));
+    private void atualizarExistentes(List<Lancamento> lancamentos, List<String> chaves,
+                                     Map<String, Categoria> aprendidas) {
+        Map<String, Lancamento> porChave = new HashMap<>();
+        for (int i = 0; i < chaves.size(); i++) {
+            porChave.put(chaves.get(i), lancamentos.get(i));
+        }
+        for (Transacao t : transacoes.findByChaveIn(chaves)) {
+            Lancamento lancamento = porChave.get(t.getChave());
+            if (t.getOrigem() == Origem.PLUGGY) {
+                t.atualizar(lancamento);
+            }
+            if (lancamento.proprio() && AUTOMATICAS.contains(t.getCategoria())
+                && !aprendidas.containsKey(t.getEstabelecimento())) {
+                t.mudarCategoria(Categoria.ENTRE_CONTAS);
             }
         }
-        if (proprias.isEmpty()) {
-            return;
+    }
+
+    /**
+     * Ao confirmar uma compra, o banco pode mudar a data ou a descrição, e ela chega como se fosse outra.
+     * Retira os pendentes que sumiram para a compra não contar duas vezes e devolve as categorias deles, por
+     * conta e valor, para a versão confirmada herdar.
+     */
+    private Map<String, Deque<Categoria>> retirarPendentesSubstituidos(List<Lancamento> lancamentos,
+                                                                       Set<String> chaves) {
+        LocalDate inicio = lancamentos.stream().map(Lancamento::data).min(LocalDate::compareTo).orElseThrow();
+        Set<Conta> contasLidas = lancamentos.stream().map(Lancamento::conta).collect(Collectors.toSet());
+        List<Transacao> sumiram = transacoes.findByPendenteTrue().stream()
+            .filter(t -> t.getOrigem() == Origem.PLUGGY && contasLidas.contains(t.getConta())
+                && !t.getData().isBefore(inicio) && !chaves.contains(t.getChave()))
+            .toList();
+        Map<String, Deque<Categoria>> categorias = new HashMap<>();
+        for (Transacao t : sumiram) {
+            categorias.computeIfAbsent(t.getConta() + "|" + t.getValor(), c -> new ArrayDeque<>()).add(t.getCategoria());
         }
-        transacoes.findByChaveIn(proprias).stream()
-            .filter(t -> AUTOMATICAS.contains(t.getCategoria()) && !aprendidas.containsKey(t.getEstabelecimento()))
-            .forEach(t -> t.mudarCategoria(Categoria.ENTRE_CONTAS));
+        transacoes.deleteAll(sumiram);
+        return categorias;
     }
 
     private Map<String, Integer> contarDeOutraOrigem(List<Lancamento> lancamentos, List<String> chaves, Origem origem) {

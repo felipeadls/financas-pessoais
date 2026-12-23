@@ -110,6 +110,21 @@ class FinancasApplicationTests {
             Origem.PLUGGY);
         assertFalse(pedir("GET", "/api/resumo", null, null).body().contains("\"PIX\""));
 
+        // Compra em fatura aberta entra; confirmada com outra data, substitui a pendente e herda a categoria
+        var pendente = new Lancamento(Conta.CARTAO_CREDITO, LocalDate.parse("2026-12-10"), new BigDecimal("-33.00"),
+            "Loja X", null, false, true, null, null);
+        importacao.importar(List.of(pendente), Origem.PLUGGY);
+        String comPendente = pedir("GET", "/api/transacoes?mes=2026-12", null, null).body();
+        assertTrue(comPendente.contains("\"pendente\":true"), comPendente);
+        String idPendente = comPendente.replaceFirst("(?s).*?\"id\":(\\d+).*", "$1"); // o mais recente
+        pedir("PATCH", "/api/transacoes/" + idPendente + "/categoria", JSON, "{\"categoria\":\"SAUDE\"}");
+        importacao.importar(List.of(compra("2026-12-01", "-1.00", "Outra"), compra("2026-12-11", "-33.00", "LOJA X SP")),
+            Origem.PLUGGY);
+        String confirmada = pedir("GET", "/api/transacoes?mes=2026-12", null, null).body();
+        assertFalse(confirmada.contains("\"pendente\":true"), confirmada);
+        assertTrue(pedir("GET", "/api/resumo", null, null).body().contains("{\"categoria\":\"SAUDE\",\"total\":33.00}"));
+        assertEquals("[]", pedir("GET", "/api/cartoes", null, null).body());
+
         assertEquals(204, pedir("POST", "/api/logout", null, null).statusCode());
         assertEquals(401, pedir("GET", "/api/resumo", null, null).statusCode());
 

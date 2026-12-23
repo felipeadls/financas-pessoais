@@ -48,6 +48,8 @@ export const aplicarAosIguais = (id) => chamar(`/transacoes/${id}/aplicar-aos-ig
 
 export const buscarSincronizacao = () => chamar('/sincronizacao');
 
+export const buscarCartoes = () => chamar('/cartoes');
+
 export const sincronizar = () => chamar('/sincronizacao', { method: 'POST' });
 
 export function importar(arquivos) {

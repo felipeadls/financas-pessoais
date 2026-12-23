@@ -18,6 +18,8 @@ public interface TransacaoRepository extends JpaRepository<Transacao, Long> {
 
     List<Transacao> findByChaveIn(Collection<String> chaves);
 
+    List<Transacao> findByPendenteTrue();
+
     long countByEstabelecimento(String estabelecimento);
 
     Optional<Transacao> findFirstByOrderByDataAsc();

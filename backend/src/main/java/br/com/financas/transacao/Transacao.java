@@ -52,6 +52,13 @@ public class Transacao {
     @Column(nullable = false, length = 20)
     private String origem;
 
+    // Nulos nas linhas gravadas antes destes campos existirem
+    private Boolean pendente;
+
+    private Integer parcela;
+
+    private Integer totalParcelas;
+
     protected Transacao() {
     }
 
@@ -65,6 +72,26 @@ public class Transacao {
         this.conta = lancamento.conta().name();
         this.categoria = categoria.name();
         this.origem = origem.name();
+        atualizar(lancamento);
+    }
+
+    /** O que o banco pode completar depois, sem mudar qual é o lançamento. */
+    public void atualizar(Lancamento lancamento) {
+        this.pendente = lancamento.pendente();
+        this.parcela = lancamento.parcela();
+        this.totalParcelas = lancamento.totalParcelas();
+    }
+
+    public boolean isPendente() {
+        return Boolean.TRUE.equals(pendente);
+    }
+
+    public Integer getParcela() {
+        return parcela;
+    }
+
+    public Integer getTotalParcelas() {
+        return totalParcelas;
     }
 
     public void mudarCategoria(Categoria nova) {

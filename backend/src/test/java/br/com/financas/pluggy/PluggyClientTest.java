@@ -29,7 +29,8 @@ class PluggyClientTest {
         }
         return switch (caminho) {
             case "/accounts?itemId=item-1" -> """
-                {"total":2,"results":[{"id":"c1","type":"BANK","name":"Conta"},{"id":"c2","type":"CREDIT"}]}""";
+                {"total":2,"results":[{"id":"c1","type":"BANK","name":"Conta"},{"id":"c2","type":"CREDIT",
+                "name":"Cartao","creditData":{"creditLimit":1000,"availableCreditLimit":400,"balanceDueDate":null}}]}""";
             case "/v2/transactions?accountId=c1&dateFrom=2026-01-01" -> """
                 {"results":[{"id":"1","date":"2026-01-05T00:00:00.000Z","description":"Pix recebido",
                 "amount":100,"type":"CREDIT","status":"POSTED"}],"next":"?accountId=c1&after=MjAy=="}""";
@@ -39,18 +40,21 @@ class PluggyClientTest {
             case "/v2/transactions?accountId=c2&dateFrom=2026-01-01" -> """
                 {"results":[
                 {"id":"3","date":"2026-01-08T03:00:00.000Z","description":"Loja","amount":20,"type":"DEBIT","status":"POSTED"},
-                {"id":"4","date":"2026-01-09T03:00:00.000Z","description":"Loja","amount":9,"type":"DEBIT","status":"PENDING"},
+                {"id":"4","date":"2026-01-09T03:00:00.000Z","description":"Loja","amount":9,"type":"DEBIT","status":"PENDING",
+                 "creditCardMetadata":{"installmentNumber":2,"totalInstallments":3}},
                 {"id":"5","date":"2099-01-09T03:00:00.000Z","description":"Parcela","amount":9,"type":"DEBIT","status":"POSTED"},
                 {"id":"6","date":"2026-01-10T03:00:00.000Z","description":"Pagamento recebido","amount":-20,"type":"CREDIT","status":"POSTED"}
                 ],"next":null}""";
+            case "/bills?accountId=c2" -> """
+                {"results":[{"id":"f1","dueDate":"2026-01-15T00:00:00.000Z","totalAmount":321.5}]}""";
             default -> null;
         };
     }
 
     private static boolean proprio(String descricao, String categoria, PluggyClient.Pagamento pagamento) {
-        var dona = new PluggyClient.ContaPluggy("c", "BANK", "José Exemplo da Silva", "111.222.333-44");
+        var dona = new PluggyClient.ContaPluggy("c", "BANK", "José Exemplo da Silva", "111.222.333-44", "Conta", null);
         return PluggyClient.entreContasDaMesmaPessoa(new PluggyClient.TransacaoPluggy("2026-01-05T00:00:00Z",
-            descricao, BigDecimal.TEN, "DEBIT", "POSTED", categoria, pagamento), dona);
+            descricao, BigDecimal.TEN, "DEBIT", "POSTED", categoria, pagamento, null), dona);
     }
 
     private static PluggyClient.Pagamento para(String nome, String documento) {
@@ -86,12 +90,17 @@ class PluggyClientTest {
         try {
             var cliente = new PluggyClient("http://127.0.0.1:" + servidor.getAddress().getPort(),
                 "id", "segredo", List.of("item-1"));
+            var leitura = cliente.buscar(LocalDate.of(2026, 1, 1));
             assertEquals(List.of(
                 new Lancamento(Conta.CONTA_CORRENTE, LocalDate.of(2026, 1, 5), new BigDecimal("100.00"), "Pix recebido", null),
                 new Lancamento(Conta.CONTA_CORRENTE, LocalDate.of(2026, 1, 6), new BigDecimal("-30.50"), "Boleto", null),
                 new Lancamento(Conta.CARTAO_CREDITO, LocalDate.of(2026, 1, 8), new BigDecimal("-20.00"), "Loja", null),
+                new Lancamento(Conta.CARTAO_CREDITO, LocalDate.of(2026, 1, 9), new BigDecimal("-9.00"), "Loja", null,
+                    false, true, 2, 3),
                 new Lancamento(Conta.CARTAO_CREDITO, LocalDate.of(2026, 1, 10), new BigDecimal("20.00"), "Pagamento recebido", null)),
-                cliente.buscar(LocalDate.of(2026, 1, 1)));
+                leitura.lancamentos());
+            assertEquals(new BigDecimal("1000"), leitura.cartoes().getFirst().getLimite());
+            assertEquals(LocalDate.of(2026, 1, 15), leitura.faturas().getFirst().getVencimento());
         } finally {
             servidor.stop(0);
         }
