@@ -131,7 +131,11 @@ public class PluggyClient {
                 }
                 resumirNoRegistro(tipo, recebidas, hoje);
                 if (tipo == Conta.CARTAO_CREDITO) {
-                    diagnosticar(item, conta, chave, recebidas, leitura.faturas());
+                    try {
+                        diagnosticar(item, conta, chave, recebidas, leitura.faturas());
+                    } catch (RuntimeException e) {
+                        log.info("DIAG falhou {}", e.toString());
+                    }
                 } else {
                     recebidas.stream().filter(t -> data(t.date()).isAfter(hoje.minusDays(75)) && t.description() != null
                             && t.description().toLowerCase().contains("fatura"))
