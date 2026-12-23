@@ -50,7 +50,9 @@ export const buscarSincronizacao = () => chamar('/sincronizacao');
 
 export const buscarCartoes = () => chamar('/cartoes');
 
-export const buscarParcelamentos = () => chamar('/parcelamentos');
+export const buscarFaturas = () => chamar('/faturas');
+
+export const buscarItensDaFatura = (mes) => chamar(`/faturas/${mes}`);
 
 export const sincronizar = () => chamar('/sincronizacao', { method: 'POST' });
 

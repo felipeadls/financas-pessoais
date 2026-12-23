@@ -10,6 +10,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import br.com.financas.extrato.Lancamento;
+import br.com.financas.fatura.FaturaRepository;
 import br.com.financas.transacao.ImportacaoService;
 import br.com.financas.transacao.Origem;
 
@@ -20,7 +21,7 @@ public class SincronizacaoService {
     private static final Duration INTERVALO_AUTOMATICO = Duration.ofHours(6);
 
     /** Aumente quando a leitura passar a extrair algo novo: a próxima busca relê os 12 meses. */
-    private static final int VERSAO_DA_LEITURA = 4;
+    private static final int VERSAO_DA_LEITURA = 5;
 
     /** sucessoEm é null enquanto nenhuma sincronização deu certo. */
     public record Situacao(boolean configurada, Instant sucessoEm, boolean vencida) {

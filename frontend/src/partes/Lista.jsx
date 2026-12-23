@@ -1,7 +1,8 @@
 import { IconeCategoria } from '../categorias.jsx';
 import { diaPorExtenso, parcelaDe, reais, separarDescricao } from '../formato.js';
 
-export function Item({ transacao, categoria, aoAbrir }) {
+/** naFatura: dentro da fatura tudo faz parte do total, então o aviso de que não conta como gasto não cabe. */
+export function Item({ transacao, categoria, aoAbrir, naFatura = false }) {
   const { titulo, detalhe } = separarDescricao(transacao.descricao);
   const parcela = parcelaDe(transacao);
   const fora = categoria.tipo === 'FORA_DO_TOTAL';
@@ -19,7 +20,7 @@ export function Item({ transacao, categoria, aoAbrir }) {
           <span className={transacao.valor > 0 && !fora ? 'numero entrada' : 'numero'}>
             {transacao.valor > 0 ? '+' : ''}{reais(transacao.valor)}
           </span>
-          {fora && <span className="item-detalhe">não conta</span>}
+          {fora && !naFatura && <span className="item-detalhe">não conta</span>}
         </span>
       </button>
     </li>

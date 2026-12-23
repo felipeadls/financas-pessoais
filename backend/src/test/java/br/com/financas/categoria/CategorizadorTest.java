@@ -59,6 +59,20 @@ class CategorizadorTest {
     }
 
     @Test
+    void pixNoCreditoFicaSeparado() {
+        assertEquals(Categoria.PIX_CREDITO, cartao("Pix no crédito - Mercado do João", "-50"));
+        assertEquals(Categoria.PAGAMENTO_FATURA, cartao("Pagamento recebido via Pix", "50"));
+    }
+
+    @Test
+    void reconheceAssinaturasMesmoComNomesColados() {
+        assertEquals(Categoria.ASSINATURAS, cartao("Dl*NETFLIXCOM", "-44.90"));
+        assertEquals(Categoria.ASSINATURAS, cartao("PRIMEVIDEOBR", "-19.90"));
+        assertEquals(Categoria.ASSINATURAS, conta("Pix automático enviado - Netflix Entretenimento", "-44.90"));
+        assertEquals(Categoria.FATURA_PARCELADA, cartao("Parcelamento de Fatura 3/6", "-552.40"));
+    }
+
+    @Test
     void agrupaParcelasEPixDaMesmaPessoa() {
         assertEquals("kabum", Categorizador.estabelecimento("Kabum - Parcela 3/10"));
         assertEquals("transferencia enviada pelo pix ana lima",

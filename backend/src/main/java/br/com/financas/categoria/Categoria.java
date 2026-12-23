@@ -3,6 +3,7 @@ package br.com.financas.categoria;
 import static br.com.financas.categoria.Categoria.Tipo.ENTRADA;
 import static br.com.financas.categoria.Categoria.Tipo.FORA_DO_TOTAL;
 import static br.com.financas.categoria.Categoria.Tipo.GASTO;
+import static br.com.financas.categoria.Categoria.Tipo.TRANSFERENCIA;
 
 public enum Categoria {
     MERCADO("Mercado", GASTO),
@@ -14,21 +15,28 @@ public enum Categoria {
     ASSINATURAS("Assinaturas", GASTO),
     COMPRAS("Compras", GASTO),
     LAZER("Lazer", GASTO),
-    PIX("Pix e transferências", GASTO),
     OUTROS("Outros gastos", GASTO),
+
+    PIX("Pix enviado", TRANSFERENCIA),
+    PIX_CREDITO("Pix no crédito", TRANSFERENCIA),
 
     SALARIO("Salário", ENTRADA),
     OUTRAS_ENTRADAS("Outras entradas", ENTRADA),
 
     PAGAMENTO_FATURA("Pagamento de fatura", FORA_DO_TOTAL),
+    /** Dívida de uma fatura antiga: as compras dela já foram contadas quando aconteceram. */
+    FATURA_PARCELADA("Fatura parcelada", FORA_DO_TOTAL),
     INVESTIMENTOS("Investimentos", FORA_DO_TOTAL),
     ENTRE_CONTAS("Entre minhas contas", FORA_DO_TOTAL);
 
     /**
-     * FORA_DO_TOTAL evita contar o mesmo dinheiro duas vezes: as compras do cartão já aparecem uma a
+     * TRANSFERENCIA aparece com total próprio, sem se misturar aos gastos: um Pix no crédito sai pela conta e
+     * também entra na fatura, e somar os dois contaria o mesmo dinheiro duas vezes.
+     *
+     * <p>FORA_DO_TOTAL evita contar o mesmo dinheiro duas vezes: as compras do cartão já aparecem uma a
      * uma, então o pagamento da fatura não pode somar de novo.
      */
-    public enum Tipo { GASTO, ENTRADA, FORA_DO_TOTAL }
+    public enum Tipo { GASTO, TRANSFERENCIA, ENTRADA, FORA_DO_TOTAL }
 
     private final String nome;
     private final Tipo tipo;

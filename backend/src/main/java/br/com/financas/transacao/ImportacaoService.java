@@ -31,6 +31,8 @@ public class ImportacaoService {
     private static final Set<Categoria> AUTOMATICAS =
         Set.of(Categoria.PIX, Categoria.OUTRAS_ENTRADAS, Categoria.OUTROS);
 
+    private static final Set<Categoria> REVISAVEIS = Set.of(Categoria.OUTROS, Categoria.PIX, Categoria.COMPRAS);
+
     private final TransacaoRepository transacoes;
     private final RegraRepository regras;
 
@@ -100,6 +102,12 @@ public class ImportacaoService {
             if (lancamento.proprio() && AUTOMATICAS.contains(t.getCategoria())
                 && !aprendidas.containsKey(t.getEstabelecimento())) {
                 t.mudarCategoria(Categoria.ENTRE_CONTAS);
+            } else if (REVISAVEIS.contains(t.getCategoria()) && !aprendidas.containsKey(t.getEstabelecimento())) {
+                // As regras de fábrica melhoram com o tempo; quem estava sem categoria aproveita
+                Categoria sugerida = Categorizador.sugerir(lancamento);
+                if (t.getCategoria() == Categoria.OUTROS || sugerida == Categoria.ASSINATURAS) {
+                    t.mudarCategoria(sugerida);
+                }
             }
         }
     }

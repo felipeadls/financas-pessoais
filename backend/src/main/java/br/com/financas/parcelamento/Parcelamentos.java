@@ -7,8 +7,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
-import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -36,40 +34,31 @@ public final class Parcelamentos {
     }
 
     public record Compra(String nome, Categoria categoria, int parcela, int total, BigDecimal valor, int faltam,
-                         BigDecimal restante, String terminaEm) {
-    }
-
-    public record MesPrevisto(String mes, BigDecimal total) {
-    }
-
-    public record Resumo(BigDecimal restante, List<Compra> compras, List<MesPrevisto> proximosMeses) {
+                         BigDecimal restante, String terminaEm, LocalDate ultima) {
     }
 
     private Parcelamentos() {
     }
 
-    public static Resumo resumir(List<Cobranca> cobrancas, LocalDate hoje) {
+    public static List<Compra> emAndamento(List<Cobranca> cobrancas, LocalDate hoje) {
         List<Compra> compras = new ArrayList<>();
-        Map<YearMonth, BigDecimal> porMes = new TreeMap<>();
-        BigDecimal restante = BigDecimal.ZERO;
 
         for (Cobranca ultima : ultimasDeCadaCompra(cobrancas)) {
             int faltam = ultima.total() - ultima.parcela();
             if (faltam <= 0 || ultima.data().isBefore(hoje.minusDays(DIAS_SEM_COBRANCA))) {
                 continue;
             }
-            YearMonth mes = YearMonth.from(ultima.data());
-            for (int i = 1; i <= faltam; i++) {
-                porMes.merge(mes.plusMonths(i), ultima.valor(), BigDecimal::add);
-            }
-            BigDecimal falta = ultima.valor().multiply(BigDecimal.valueOf(faltam));
-            restante = restante.add(falta);
             compras.add(new Compra(nome(ultima.descricao()), ultima.categoria(), ultima.parcela(), ultima.total(),
-                ultima.valor(), faltam, falta, mes.plusMonths(faltam).toString()));
+                ultima.valor(), faltam, ultima.valor().multiply(BigDecimal.valueOf(faltam)),
+                YearMonth.from(ultima.data()).plusMonths(faltam).toString(), ultima.data()));
         }
         compras.sort(Comparator.comparing(Compra::restante).reversed().thenComparing(Compra::nome));
-        return new Resumo(restante, compras, porMes.entrySet().stream()
-            .map(e -> new MesPrevisto(e.getKey().toString(), e.getValue())).toList());
+        return compras;
+    }
+
+    /** Se o lançamento é uma parcela, pelo banco ou pela descrição. */
+    public static boolean ehParcela(Integer total, String descricao) {
+        return total != null ? total > 1 : NO_FIM_DO_NOME.matcher(descricao).find();
     }
 
     private static List<Cobranca> ultimasDeCadaCompra(List<Cobranca> cobrancas) {

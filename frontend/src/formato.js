@@ -1,6 +1,11 @@
 const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
+const moedaCheia = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+
 export const reais = (valor) => moeda.format(valor);
+
+/** Sem centavos, para os números grandes que são lidos de relance. */
+export const reaisCheios = (valor) => moedaCheia.format(valor);
 
 // Meio-dia evita que o fuso horário jogue a data para o dia anterior
 const data = (iso) => new Date(`${iso}T12:00:00`);

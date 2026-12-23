@@ -1,4 +1,4 @@
-package br.com.financas.pluggy;
+package br.com.financas.fatura;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -29,26 +29,26 @@ public class Fatura {
     protected Fatura() {
     }
 
-    Fatura(String id, String cartao, LocalDate vencimento, BigDecimal total) {
+    public Fatura(String id, String cartao, LocalDate vencimento, BigDecimal total) {
         this.id = id;
         this.cartao = cartao;
         this.vencimento = vencimento;
         this.total = total;
     }
 
-    String getId() {
+    public String getId() {
         return id;
     }
 
-    String getCartao() {
+    public String getCartao() {
         return cartao;
     }
 
-    LocalDate getVencimento() {
+    public LocalDate getVencimento() {
         return vencimento;
     }
 
-    BigDecimal getTotal() {
+    public BigDecimal getTotal() {
         return total;
     }
 }

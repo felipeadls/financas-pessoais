@@ -7,10 +7,13 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,6 +27,7 @@ import org.springframework.web.client.RestClientResponseException;
 import br.com.financas.extrato.Conta;
 import br.com.financas.extrato.Lancamento;
 import br.com.financas.extrato.Texto;
+import br.com.financas.fatura.Fatura;
 
 /** Lê contas e lançamentos na API da Pluggy. Só faz leitura: a API usada aqui não movimenta dinheiro. */
 @Component
@@ -127,16 +131,21 @@ public class PluggyClient {
                     proxima = pagina.next();
                 }
                 resumirNoRegistro(tipo, recebidas, hoje);
-                if (tipo == Conta.CARTAO_CREDITO) {
-                    diagnosticar(recebidas, leitura.faturas(), hoje);
-                }
+                Map<String, LocalDate> vencimentos = leitura.faturas().stream()
+                    .collect(Collectors.toMap(Fatura::getId, Fatura::getVencimento, (a, x) -> a));
                 recebidas.stream()
                     // Na conta, pendente é agendamento ou bloqueio. No cartão, é compra feita em fatura aberta.
                     .filter(t -> tipo == Conta.CARTAO_CREDITO || !"PENDING".equals(t.status()))
-                    .map(t -> converter(t, tipo, conta))
+                    .map(t -> converter(t, tipo, conta, vencimentos))
                     .filter(l -> !l.data().isAfter(hoje)) // parcelas futuras
                     .forEach(leitura.lancamentos()::add);
             }
+        }
+        conferirFaturas(leitura.lancamentos(), leitura.faturas());
+        for (String marca : List.of("netflix", "prime")) {
+            log.info("Pluggy {}: {}", marca, leitura.lancamentos().stream()
+                .filter(l -> l.descricao().toLowerCase().contains(marca))
+                .map(l -> l.conta() + " " + YearMonth.from(l.data())).toList());
         }
         return leitura;
     }
@@ -177,49 +186,32 @@ public class PluggyClient {
         return http.get().uri(URI.create(url + caminho)).header("X-API-KEY", chave).retrieve().body(tipo);
     }
 
-    /** TEMPORÁRIO: formato das parcelas e faturas, sem nomes nem valores. */
-    private static void diagnosticar(List<TransacaoPluggy> ts, List<Fatura> faturas, LocalDate hoje) {
+    /** Só a proporção, para saber se a composição da fatura explica o total que o banco informa. */
+    private static void conferirFaturas(List<Lancamento> lancamentos, List<Fatura> faturas) {
         for (Fatura f : faturas) {
-            var itens = ts.stream().filter(t -> t.creditCardMetadata() != null
-                && f.getId().equals(t.creditCardMetadata().billId())).toList();
-            BigDecimal compras = itens.stream().filter(t -> !(t.amount().signum() < 0 && t.description() != null
-                    && t.description().toLowerCase().contains("pagamento")))
-                .map(TransacaoPluggy::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
-            log.info("DIAG fatura venc={} itens={} de={} ate={} confere={}", f.getVencimento(), itens.size(),
-                itens.stream().map(t -> data(t.date())).min(LocalDate::compareTo).orElse(null),
-                itens.stream().map(t -> data(t.date())).max(LocalDate::compareTo).orElse(null),
-                compras.subtract(f.getTotal()).abs().compareTo(BigDecimal.ONE) <= 0);
+            var itens = lancamentos.stream().filter(l -> f.getVencimento().equals(l.fatura())).toList();
+            BigDecimal tudo = itens.stream().map(l -> l.valor().negate()).reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal debitos = itens.stream().map(l -> l.valor().negate()).filter(v -> v.signum() > 0)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+            if (f.getTotal().signum() > 0) {
+                log.info("Pluggy fatura {}: explica {}% só com compras e {}% com créditos e pagamentos", f.getVencimento(),
+                    debitos.multiply(BigDecimal.valueOf(100)).divide(f.getTotal(), 0, RoundingMode.HALF_UP),
+                    tudo.multiply(BigDecimal.valueOf(100)).divide(f.getTotal(), 0, RoundingMode.HALF_UP));
+            }
         }
-        var soltas = ts.stream().filter(t -> t.creditCardMetadata() == null || t.creditCardMetadata().billId() == null).toList();
-        java.util.Map<String, Long> porMes = new java.util.TreeMap<>();
-        soltas.forEach(t -> porMes.merge(data(t.date()).toString().substring(0, 7) + "/" + t.status()
-            + (t.creditCardMetadata() != null && t.creditCardMetadata().installmentNumber() != null ? "/parc" : ""), 1L, Long::sum));
-        log.info("DIAG sem fatura: {}", porMes);
-        log.info("DIAG pix no cartao: {}", ts.stream().filter(t -> t.description() != null
-            && t.description().toLowerCase().contains("pix")).count());
-        log.info("DIAG formatos de descricao parcelada: {}", ts.stream().filter(t -> t.creditCardMetadata() != null
-                && t.creditCardMetadata().installmentNumber() != null && t.description() != null)
-            .map(t -> t.description().replaceAll("\\p{L}+", "a").replaceAll("\\d+", "0")).distinct().limit(12).toList());
-        ts.stream().filter(t -> t.amount().compareTo(new BigDecimal("340")) >= 0 && t.amount().compareTo(new BigDecimal("400")) <= 0)
-            .forEach(t -> {
-                var p = t.creditCardMetadata();
-                log.info("DIAG faixa data={} {} parcela={}/{} compra={} fatura={}", data(t.date()), t.status(),
-                    p == null ? null : p.installmentNumber(), p == null ? null : p.totalInstallments(),
-                    p == null || p.purchaseDate() == null ? null : p.purchaseDate().substring(0, 10),
-                    p == null || p.billId() == null ? null : faturas.stream().filter(f -> f.getId().equals(p.billId()))
-                        .map(f -> f.getVencimento().toString()).findFirst().orElse("desconhecida"));
-            });
     }
 
     /** O sinal do valor muda entre conta e cartão; o campo type (DEBIT = saída) vale para os dois. */
-    static Lancamento converter(TransacaoPluggy t, Conta conta, ContaPluggy dona) {
+    static Lancamento converter(TransacaoPluggy t, Conta conta, ContaPluggy dona,
+                                Map<String, LocalDate> vencimentos) {
         BigDecimal valor = t.amount().abs().setScale(2, RoundingMode.HALF_UP);
         String descricao = t.description() == null || t.description().isBlank() ? "Sem descrição" : t.description().strip();
         Parcelamento p = t.creditCardMetadata();
         // Sem idBanco: se a conta for reconectada, a Pluggy pode gerar identificadores novos
         return new Lancamento(conta, data(t.date()), "DEBIT".equals(t.type()) ? valor.negate() : valor, descricao, null,
             conta == Conta.CONTA_CORRENTE && entreContasDaMesmaPessoa(t, dona), "PENDING".equals(t.status()),
-            p == null ? null : p.installmentNumber(), p == null ? null : p.totalInstallments());
+            p == null ? null : p.installmentNumber(), p == null ? null : p.totalInstallments(),
+            p == null || p.billId() == null ? null : vencimentos.get(p.billId()));
     }
 
     /** O banco nem sempre preenche tudo, então vale qualquer um dos sinais: categoria, documento ou nome. */

@@ -25,6 +25,11 @@ public class TransacaoService {
 
     public record Item(Long id, LocalDate data, BigDecimal valor, String descricao, Conta conta, Categoria categoria,
                        boolean pendente, Integer parcela, Integer totalParcelas) {
+
+        public static Item de(Transacao t) {
+            return new Item(t.getId(), t.getData(), t.getValor(), t.getDescricao(), t.getConta(), t.getCategoria(),
+                t.isPendente(), t.getParcela(), t.getTotalParcelas());
+        }
     }
 
     public record GastoCategoria(Categoria categoria, BigDecimal total) {
@@ -35,6 +40,7 @@ public class TransacaoService {
 
     /** primeiroMes e ultimoMes são null enquanto nada foi importado. */
     public record Resumo(String mes, String primeiroMes, String ultimoMes, BigDecimal entradas, BigDecimal gastos,
+                         BigDecimal pixEnviado,
                          List<GastoCategoria> categorias, List<GastoMes> historico) {
     }
 
@@ -53,8 +59,7 @@ public class TransacaoService {
     @Transactional(readOnly = true)
     public List<Item> listar(YearMonth mes) {
         return transacoes.findByDataBetweenOrderByDataDescIdDesc(mes.atDay(1), mes.atEndOfMonth()).stream()
-            .map(t -> new Item(t.getId(), t.getData(), t.getValor(), t.getDescricao(), t.getConta(), t.getCategoria(),
-                t.isPendente(), t.getParcela(), t.getTotalParcelas()))
+            .map(Item::de)
             .toList();
     }
 
@@ -67,6 +72,7 @@ public class TransacaoService {
         YearMonth inicio = mes.minusMonths(MESES_NO_HISTORICO - 1);
 
         BigDecimal entradas = BigDecimal.ZERO;
+        BigDecimal pixEnviado = BigDecimal.ZERO;
         Map<Categoria, BigDecimal> porCategoria = new EnumMap<>(Categoria.class);
         Map<YearMonth, BigDecimal> porMes = new HashMap<>();
 
@@ -82,6 +88,8 @@ public class TransacaoService {
                 }
             } else if (categoria.tipo() == Tipo.ENTRADA && mesDaTransacao.equals(mes)) {
                 entradas = entradas.add(t.getValor());
+            } else if (categoria == Categoria.PIX && mesDaTransacao.equals(mes)) {
+                pixEnviado = pixEnviado.subtract(t.getValor());
             }
         }
 
@@ -96,7 +104,7 @@ public class TransacaoService {
         }
 
         return new Resumo(mes.toString(), texto(primeiro), texto(ultimo), entradas,
-            porMes.getOrDefault(mes, BigDecimal.ZERO), categorias, historico);
+            porMes.getOrDefault(mes, BigDecimal.ZERO), pixEnviado, categorias, historico);
     }
 
     @Transactional

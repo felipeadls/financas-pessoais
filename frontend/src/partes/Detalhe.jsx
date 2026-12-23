@@ -6,6 +6,7 @@ import { diaPorExtenso, parcelaDe, reais, separarDescricao } from '../formato.js
 
 const GRUPOS = [
   ['GASTO', 'Gastos'],
+  ['TRANSFERENCIA', 'Pix, com total à parte'],
   ['ENTRADA', 'Entradas'],
   ['FORA_DO_TOTAL', 'Não contam nos totais'],
 ];

@@ -22,6 +22,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 
 import br.com.financas.extrato.Conta;
 import br.com.financas.extrato.Lancamento;
+import br.com.financas.fatura.Fatura;
+import br.com.financas.fatura.FaturaRepository;
 import br.com.financas.transacao.ImportacaoService;
 import br.com.financas.transacao.Origem;
 
@@ -39,6 +41,9 @@ class FinancasApplicationTests {
     @Autowired
     private ImportacaoService importacao;
 
+    @Autowired
+    private FaturaRepository faturas;
+
     private final HttpClient navegador = HttpClient.newBuilder().cookieHandler(new CookieManager()).build();
 
     private HttpResponse<String> pedir(String metodo, String caminho, String tipo, String corpo) throws Exception {
@@ -48,6 +53,12 @@ class FinancasApplicationTests {
             pedido.header("Content-Type", tipo);
         }
         return navegador.send(pedido.build(), BodyHandlers.ofString());
+    }
+
+    private static Lancamento cobranca(String data, String valor, String descricao, Integer parcela, Integer total,
+                                       String fatura) {
+        return new Lancamento(Conta.CARTAO_CREDITO, LocalDate.parse(data), new BigDecimal(valor), descricao, null, false,
+            fatura == null, parcela, total, fatura == null ? null : LocalDate.parse(fatura));
     }
 
     private static Lancamento compra(String data, String valor, String descricao) {
@@ -105,10 +116,10 @@ class FinancasApplicationTests {
         var pix = new Lancamento(Conta.CONTA_CORRENTE, LocalDate.parse("2026-12-07"), new BigDecimal("-5000.00"),
             "Pix enviado", null);
         importacao.importar(List.of(pix), Origem.PLUGGY);
-        assertTrue(pedir("GET", "/api/resumo", null, null).body().contains("\"categoria\":\"PIX\",\"total\":5000.00"));
+        assertTrue(pedir("GET", "/api/resumo", null, null).body().contains("\"pixEnviado\":5000.00"));
         importacao.importar(List.of(new Lancamento(pix.conta(), pix.data(), pix.valor(), pix.descricao(), null, true)),
             Origem.PLUGGY);
-        assertFalse(pedir("GET", "/api/resumo", null, null).body().contains("\"PIX\""));
+        assertTrue(pedir("GET", "/api/resumo", null, null).body().contains("\"pixEnviado\":0"));
 
         // Compra em fatura aberta entra; confirmada com outra data, substitui a pendente e herda a categoria
         var pendente = new Lancamento(Conta.CARTAO_CREDITO, LocalDate.parse("2026-12-10"), new BigDecimal("-33.00"),
@@ -123,8 +134,20 @@ class FinancasApplicationTests {
         String confirmada = pedir("GET", "/api/transacoes?mes=2026-12", null, null).body();
         assertFalse(confirmada.contains("\"pendente\":true"), confirmada);
         assertTrue(pedir("GET", "/api/resumo", null, null).body().contains("{\"categoria\":\"SAUDE\",\"total\":33.00}"));
-        assertEquals("{\"restante\":0,\"compras\":[],\"proximosMeses\":[]}",
-            pedir("GET", "/api/parcelamentos", null, null).body());
+        // Composição das faturas
+        faturas.save(new Fatura("f", "c", LocalDate.parse("2026-12-21"), new BigDecimal("500.00")));
+        importacao.importar(List.of(
+            cobranca("2026-11-13", "-370.00", "Notebook 9/10", 9, 10, "2026-12-21"),
+            cobranca("2026-12-08", "-100.00", "Pix no crédito Fulano", null, null, "2026-12-21"),
+            cobranca("2026-12-18", "350.00", "Pagamento recebido", null, null, null),
+            cobranca("2026-12-13", "-370.00", "Notebook 10/10", 10, 10, null)), Origem.PLUGGY);
+        String painel = pedir("GET", "/api/faturas", null, null).body();
+        assertTrue(painel.contains("\"mes\":\"2026-12\",\"vencimento\":\"2026-12-21\",\"aberta\":false,\"total\":500.00,"
+            + "\"parcelas\":370.00,\"compras\":0,\"pix\":100.00,\"ajustes\":30.00,\"pago\":350.00,\"falta\":150.00"), painel);
+        assertTrue(painel.contains("\"mes\":\"2027-01\""), painel);
+        String aberta = pedir("GET", "/api/faturas/2027-01", null, null).body();
+        assertTrue(aberta.contains("\"grupo\":\"PARCELA\"") && aberta.contains("Notebook 10/10"), aberta);
+
         assertEquals("[]", pedir("GET", "/api/cartoes", null, null).body());
 
         assertEquals(204, pedir("POST", "/api/logout", null, null).statusCode());

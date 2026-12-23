@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChartNoAxesColumn, CreditCard, House, Landmark, List, X } from 'lucide-react';
+import { ChartNoAxesColumn, CreditCard, Eye, EyeOff, House, Landmark, List, X } from 'lucide-react';
 import {
-  aplicarAosIguais, buscarCartoes, buscarParcelamentos, buscarResumo, buscarSincronizacao, buscarTransacoes, importar, mudarCategoria, NaoAutenticado,
-  sincronizar,
+  buscarCartoes, buscarFaturas, buscarResumo, buscarSincronizacao, buscarTransacoes, importar, NaoAutenticado, sincronizar,
 } from './api.js';
 import Inicio from './abas/Inicio.jsx';
 import Lancamentos from './abas/Lancamentos.jsx';
@@ -19,6 +18,16 @@ const ABAS = [
   ['categorias', 'Categorias', ChartNoAxesColumn],
   ['banco', 'Banco', Landmark],
 ];
+
+const OCULTO = 'valores-ocultos';
+
+const lerOculto = () => {
+  try {
+    return localStorage.getItem(OCULTO) === 'true';
+  } catch {
+    return false;
+  }
+};
 
 const abaDoEndereco = () => {
   const aba = window.location.hash.slice(1);
@@ -39,8 +48,9 @@ export default function Painel({ categorias, aoSair, aoExpirar }) {
   const [resumo, setResumo] = useState(null);
   const [transacoes, setTransacoes] = useState([]);
   const [cartoes, setCartoes] = useState([]);
-  const [parcelamentos, setParcelamentos] = useState(null);
-  const [filtro, setFiltro] = useState(null);
+  const [painel, setPainel] = useState(null); // faturas do cartão
+  const [filtro, setFiltro] = useState({});
+  const [oculto, setOculto] = useState(lerOculto);
   const [aberto, setAberto] = useState(null);
   const [aviso, setAviso] = useState(null); // { linhas, erro? }
   const [importando, setImportando] = useState(false);
@@ -67,8 +77,17 @@ export default function Painel({ categorias, aoSair, aoExpirar }) {
     return () => clearTimeout(espera);
   }, [aviso]);
 
-  const irPara = (destino, categoria = null) => {
-    setFiltro(categoria);
+  const alternarOculto = () => {
+    setOculto(!oculto);
+    try {
+      localStorage.setItem(OCULTO, String(!oculto));
+    } catch {
+      // Sem armazenamento, a escolha vale só até recarregar
+    }
+  };
+
+  const irPara = (destino, novoFiltro = {}) => {
+    setFiltro(novoFiltro);
     window.location.hash = destino;
   };
 
@@ -82,14 +101,14 @@ export default function Painel({ categorias, aoSair, aoExpirar }) {
     setCarregando(true);
     try {
       const novoResumo = await buscarResumo(mes);
-      const [novasTransacoes, novosCartoes, novosParcelamentos] = await Promise.all([
-        buscarTransacoes(novoResumo.mes), buscarCartoes(), buscarParcelamentos(),
+      const [novasTransacoes, novosCartoes, novoPainel] = await Promise.all([
+        buscarTransacoes(novoResumo.mes), buscarCartoes(), buscarFaturas(),
       ]);
       if (pedido !== pedidoAtual.current) return; // a pessoa já foi para outro mês
       setResumo(novoResumo);
       setTransacoes(novasTransacoes);
       setCartoes(novosCartoes);
-      setParcelamentos(novosParcelamentos);
+      setPainel(novoPainel);
     } catch (e) {
       tratar(e);
     } finally {
@@ -142,21 +161,6 @@ export default function Painel({ categorias, aoSair, aoExpirar }) {
     }
   };
 
-  const marcarComoMeu = async (transacao) => {
-    try {
-      const { iguais } = await mudarCategoria(transacao.id, 'ENTRE_CONTAS');
-      await aplicarAosIguais(transacao.id);
-      await carregar(resumo.mes);
-      setAviso({
-        linhas: [iguais > 0
-          ? `Corrigido aqui e em mais ${plural(iguais, 'transferência igual', 'transferências iguais')}. As próximas também não contam como gasto.`
-          : 'Corrigido. As próximas para essa conta também não contam como gasto.'],
-      });
-    } catch (e) {
-      tratar(e);
-    }
-  };
-
   const avisoNaTela = (
     <div className="avisos" role="status">
       {aviso && (
@@ -199,24 +203,26 @@ export default function Painel({ categorias, aoSair, aoExpirar }) {
     );
   }
 
-  const comuns = { resumo, transacoes, categoriaDe, aoEscolherMes: carregar, aoAbrir: setAberto, aoIr: irPara };
+  const comuns = { painel, resumo, transacoes, categoriaDe, aoEscolherMes: carregar, aoAbrir: setAberto, aoIr: irPara };
 
   return (
-    <div className="app">
+    <div className="app" data-oculto={oculto ? '' : undefined}>
       <nav className="abas" aria-label="Seções">
         {ABAS.map(([codigo, nome, Icone]) => (
           <a key={codigo} href={`#${codigo}`} aria-current={aba === codigo ? 'page' : undefined}
-            onClick={() => setFiltro(null)}>
+            onClick={() => setFiltro({})}>
             <Icone size={24} aria-hidden="true" />
             {nome}
           </a>
         ))}
       </nav>
+      <button className="olho redondo" aria-pressed={oculto} aria-label="Esconder valores" title={oculto ? 'Mostrar valores' : 'Esconder valores'}
+        onClick={alternarOculto}>{oculto ? <EyeOff size={22} /> : <Eye size={22} />}</button>
 
       <main className={`conteudo aba-${aba}`} aria-busy={carregando}>
-        {aba === 'inicio' && <Inicio {...comuns} aoMarcarComoMeu={marcarComoMeu} />}
+        {aba === 'inicio' && <Inicio {...comuns} />}
         {aba === 'lancamentos' && <Lancamentos {...comuns} filtro={filtro} aoFiltrar={setFiltro} />}
-        {aba === 'cartao' && <Cartao {...comuns} cartoes={cartoes} parcelamentos={parcelamentos} />}
+        {aba === 'cartao' && <Cartao {...comuns} cartoes={cartoes} aoFalhar={tratar} />}
         {aba === 'categorias' && <Categorias {...comuns} />}
         {aba === 'banco' && (
           <Banco sincronizacao={sincronizacao} buscando={buscando} aoBuscar={buscarNoBanco}

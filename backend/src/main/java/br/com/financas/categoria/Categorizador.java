@@ -40,7 +40,7 @@ public final class Categorizador {
         TERMOS.put(Categoria.SAUDE, List.of("farmacia", "drogaria", "drogasil", "droga ", "raia ", "pague menos",
             "hospital", "clinica", "laboratorio", "odonto", "dentista", "unimed", "psicolog", "academia",
             "smart fit", "smartfit", "gympass", "wellhub"));
-        TERMOS.put(Categoria.EDUCACAO, List.of("alura", "udemy", "coursera", "faculdade", "universidade", "escola",
+        TERMOS.put(Categoria.EDUCACAO, List.of("alura", "caelum", "casa do codigo", "udemy", "coursera", "faculdade", "universidade", "escola",
             "colegio", "curso", "livraria", "papelaria", "hotmart"));
         TERMOS.put(Categoria.CASA, List.of("aluguel", "condominio", "imobiliaria", "cpfl", "enel", "elektro",
             "sabesp", "saae", "energia", "comgas", "claro", "vivo ", "tim ", "telefonica", "internet", "telecom",
@@ -50,6 +50,10 @@ public final class Categorizador {
             "decolar", "latam", "gol linhas", "azul linhas"));
     }
 
+    /** Marcas inconfundíveis, procuradas em qualquer parte do texto: o banco costuma colar outras palavras nelas. */
+    private static final List<String> MARCAS_DE_ASSINATURA = List.of("netflix", "primevideo", "prime video",
+        "amazonprime", "amazon prime", "spotify", "disneyplus", "hbomax", "globoplay", "hostinger", "youtubepremium");
+
     private Categorizador() {
     }
 
@@ -57,10 +61,20 @@ public final class Categorizador {
         String texto = " " + Texto.normalizar(lancamento.descricao()) + " ";
         boolean entrada = lancamento.valor().signum() > 0;
 
+        if (!entrada && MARCAS_DE_ASSINATURA.stream().anyMatch(texto::contains)) {
+            return Categoria.ASSINATURAS;
+        }
+
         if (lancamento.conta() == Conta.CARTAO_CREDITO) {
             // Outra entrada no cartão é estorno: fica na categoria da loja e abate o gasto.
             if (entrada && tem(texto, "pagamento")) {
                 return Categoria.PAGAMENTO_FATURA;
+            }
+            if (tem(texto, "parcelamento de fatura") || tem(texto, "fatura parcelada")) {
+                return Categoria.FATURA_PARCELADA;
+            }
+            if (tem(texto, "pix ") || tem(texto, "transferencia")) {
+                return Categoria.PIX_CREDITO;
             }
             return porTermo(texto, Categoria.OUTROS);
         }

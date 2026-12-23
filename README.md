@@ -70,12 +70,14 @@ Cada push na `main` publica uma versão nova. Se um teste falhar, a versão ante
 | `transacao` | Banco de dados, serviços e API |
 | `usuario` | Cadastro único e bloqueio após 5 senhas erradas |
 | `pluggy` | Busca automática no banco pelo Open Finance |
+| `fatura` | Faturas do cartão: composição, pagamentos e o que falta pagar |
 | `parcelamento` | Junta as parcelas de cada compra e calcula o que falta |
 | `config` | Regras de acesso |
 
 - **Duplicados:** importar o mesmo período de novo só acrescenta o que falta, inclusive entre arquivo e busca automática.
 - **Categorias:** ao corrigir uma, dá para aplicar aos lançamentos iguais. A regra fica salva e vale para os próximos.
-- **Fora do total:** pagamento de fatura e investimentos aparecem na lista, mas não somam nos gastos. As compras do cartão já são contadas uma a uma.
+- **Fora do total:** pagamento de fatura, fatura parcelada e investimentos aparecem, mas não somam nos gastos. As compras do cartão já são contadas uma a uma.
+- **Pix:** tem total próprio, separado dos gastos.
 - **Mês:** uma compra no cartão conta no mês da data que está na fatura, e não no mês do pagamento.
 
 ## Segurança

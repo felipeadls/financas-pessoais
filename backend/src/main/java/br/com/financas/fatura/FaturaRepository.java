@@ -1,4 +1,4 @@
-package br.com.financas.pluggy;
+package br.com.financas.fatura;
 
 import java.util.List;
 

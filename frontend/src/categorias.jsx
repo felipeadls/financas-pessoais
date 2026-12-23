@@ -1,6 +1,6 @@
 import {
   ArrowLeftRight, Bus, Clapperboard, CreditCard, Ellipsis, GraduationCap, HandCoins, HeartPulse, House,
-  PiggyBank, RefreshCw, Send, ShoppingBag, ShoppingCart, UtensilsCrossed, Wallet,
+  PiggyBank, QrCode, ReceiptText, RefreshCw, Send, ShoppingBag, ShoppingCart, UtensilsCrossed, Wallet,
 } from 'lucide-react';
 
 // Ícone e matiz de cada categoria. A cor só ajuda a reconhecer: o nome sempre aparece junto.
@@ -14,7 +14,9 @@ const APARENCIA = {
   ASSINATURAS: [RefreshCw, 310],
   COMPRAS: [ShoppingBag, 345],
   LAZER: [Clapperboard, 195],
-  PIX: [Send, 220],
+  PIX: [Send, 200],
+  PIX_CREDITO: [QrCode, 200],
+  FATURA_PARCELADA: [ReceiptText, 40],
   OUTROS: [Ellipsis, 240],
   SALARIO: [Wallet, 160],
   OUTRAS_ENTRADAS: [HandCoins, 160],

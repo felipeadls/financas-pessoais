@@ -36,7 +36,8 @@ export default function Banco({ sincronizacao, buscando, aoBuscar, importando, a
           <ul className="explicacao">
             <li><strong>Entre minhas contas:</strong> o dinheiro só mudou de lugar.</li>
             <li><strong>Investimentos:</strong> continua sendo seu.</li>
-            <li><strong>Pagamento de fatura:</strong> as compras do cartão já foram contadas uma a uma.</li>
+            <li><strong>Pix:</strong> aparece com um total próprio, separado dos gastos.</li>
+            <li><strong>Pagamento de fatura e fatura parcelada:</strong> aparecem no Cartão, mas as compras delas já foram contadas uma a uma.</li>
           </ul>
           <p className="secundario">Se algo estiver no lugar errado, toque no lançamento e troque a categoria.</p>
         </section>

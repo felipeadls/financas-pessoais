@@ -59,6 +59,9 @@ public class Transacao {
 
     private Integer totalParcelas;
 
+    /** Vencimento da fatura fechada em que o lançamento entrou. */
+    private LocalDate fatura;
+
     protected Transacao() {
     }
 
@@ -80,10 +83,15 @@ public class Transacao {
         this.pendente = lancamento.pendente();
         this.parcela = lancamento.parcela();
         this.totalParcelas = lancamento.totalParcelas();
+        this.fatura = lancamento.fatura();
     }
 
     public boolean isPendente() {
         return Boolean.TRUE.equals(pendente);
+    }
+
+    public LocalDate getFatura() {
+        return fatura;
     }
 
     public Integer getParcela() {

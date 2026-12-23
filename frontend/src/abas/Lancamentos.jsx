@@ -10,33 +10,32 @@ const ONDE = [
 ];
 
 const TIPOS = [
-  [null, 'Todos'],
   ['GASTO', 'Gastos'],
+  ['TRANSFERENCIA', 'Pix'],
   ['ENTRADA', 'Entradas'],
-  ['FORA_DO_TOTAL', 'Não contam'],
+  ['FORA_DO_TOTAL', 'Faturas e outros'],
 ];
 
+/** filtro: { categoria?, tipo?, onde? } */
 export default function Lancamentos({ resumo, transacoes, categoriaDe, filtro, aoFiltrar, aoEscolherMes, aoAbrir }) {
   const [busca, setBusca] = useState('');
-  const [tipo, setTipo] = useState(null);
-  const [onde, setOnde] = useState(null);
+  const { categoria, tipo, onde } = filtro;
 
   const procurado = semAcento(busca.trim());
   const visiveis = transacoes.filter((t) =>
-    (!filtro || t.categoria === filtro)
+    (!categoria || t.categoria === categoria)
     && (!onde || t.conta === onde)
     && (!tipo || categoriaDe[t.categoria].tipo === tipo)
     && semAcento(`${t.descricao} ${categoriaDe[t.categoria].nome}`).includes(procurado));
-  const filtrando = Boolean(filtro || tipo || onde || procurado);
+  const filtrando = Boolean(categoria || tipo || onde || procurado);
   // Pagamento de fatura e afins ficam fora da soma, a não ser quando são tudo o que está na lista
   const queContam = visiveis.filter((t) => categoriaDe[t.categoria].tipo !== 'FORA_DO_TOTAL');
   const total = (queContam.length > 0 ? queContam : visiveis).reduce((soma, t) => soma + t.valor, 0);
 
+  const alternar = (campo, valor) => aoFiltrar({ ...filtro, [campo]: filtro[campo] === valor ? undefined : valor });
   const limpar = () => {
     setBusca('');
-    setTipo(null);
-    setOnde(null);
-    aoFiltrar(null);
+    aoFiltrar({});
   };
 
   return (
@@ -52,26 +51,23 @@ export default function Lancamentos({ resumo, transacoes, categoriaDe, filtro, a
           <input type="search" placeholder="Buscar por nome ou categoria" aria-label="Buscar lançamentos"
             value={busca} onChange={(e) => setBusca(e.target.value)} />
         </label>
-        <div className="fichas" role="group" aria-label="Tipo de lançamento">
-          {TIPOS.map(([codigo, nome]) => (
-            <button key={nome} className="ficha" aria-pressed={tipo === codigo} onClick={() => setTipo(codigo)}>{nome}</button>
-          ))}
-        </div>
-        <div className="fichas" role="group" aria-label="Cartão ou conta">
-          {ONDE.map(([codigo, nome]) => (
-            <button key={codigo} className="ficha" aria-pressed={onde === codigo}
-              onClick={() => setOnde(onde === codigo ? null : codigo)}>{nome}</button>
-          ))}
-          {filtro && (
-            <button className="ficha" aria-pressed="true" aria-label={`Remover filtro ${categoriaDe[filtro].nome}`}
-              onClick={() => aoFiltrar(null)}>{categoriaDe[filtro].nome} <X size={16} aria-hidden="true" /></button>
+        <div className="fichas deslizar" role="group" aria-label="Filtros">
+          {categoria && (
+            <button className="ficha" aria-pressed="true" aria-label={`Remover filtro ${categoriaDe[categoria].nome}`}
+              onClick={() => alternar('categoria', categoria)}>{categoriaDe[categoria].nome} <X size={16} aria-hidden="true" /></button>
           )}
+          {ONDE.map(([codigo, nome]) => (
+            <button key={codigo} className="ficha" aria-pressed={onde === codigo} onClick={() => alternar('onde', codigo)}>{nome}</button>
+          ))}
+          {TIPOS.map(([codigo, nome]) => (
+            <button key={codigo} className="ficha" aria-pressed={tipo === codigo} onClick={() => alternar('tipo', codigo)}>{nome}</button>
+          ))}
         </div>
       </div>
 
       {filtrando && visiveis.length > 0 && (
         <p className="secundario" role="status">
-          {visiveis.length} {visiveis.length === 1 ? 'lançamento' : 'lançamentos'}, somando {reais(total)}.{' '}
+          <strong className="numero">{reais(Math.abs(total))}</strong> em {visiveis.length} {visiveis.length === 1 ? 'lançamento' : 'lançamentos'}.{' '}
           <button className="link" onClick={limpar}>Limpar filtros</button>
         </p>
       )}
