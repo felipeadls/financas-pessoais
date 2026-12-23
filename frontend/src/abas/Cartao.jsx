@@ -105,11 +105,6 @@ export default function Cartao({ painel, cartoes, categoriaDe, aoAbrir, aoFalhar
         <h2>Fatura de {nomeDoMes(fatura.mes)}</h2>
         <Numero valor={fatura.total} className="fatura-valor" />
         <p>{situacao(fatura)}</p>
-        {fatura.aberta && fatura.semDetalhe >= 1 && (
-          <p className="falta">
-            Pode chegar a <strong className="numero">{reaisCheios(fatura.total + fatura.semDetalhe)}</strong>
-          </p>
-        )}
         {fatura.falta >= 1 && (
           <p className="falta">
             {fatura === painel.faturas.find((f) => !f.aberta)
@@ -141,9 +136,9 @@ export default function Cartao({ painel, cartoes, categoriaDe, aoAbrir, aoFalhar
           </Linha>
         )}
         {fatura.semDetalhe >= 1 && (
-          <Linha titulo="Ainda sem detalhe" total={fatura.semDetalhe} aberta={aberta === 'SEM_DETALHE'} aoAlternar={() => alternar('SEM_DETALHE')}>
+          <Linha titulo="Compras ainda sem detalhe" total={fatura.semDetalhe} aberta={aberta === 'SEM_DETALHE'} aoAlternar={() => alternar('SEM_DETALHE')}>
             <p className="linha-vazia">
-              O Nubank já descontou este valor do seu limite, mas ainda não informou de qual compra é. Não está somado na fatura acima.
+              O Nubank já cobra este valor na fatura, mas ainda não enviou de qual compra é. Ele já está somado no total acima e, quando o detalhe chegar, a compra aparece em Gastos gerais.
             </p>
           </Linha>
         )}

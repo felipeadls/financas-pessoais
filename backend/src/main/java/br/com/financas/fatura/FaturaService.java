@@ -38,7 +38,7 @@ public class FaturaService {
      * @param pago       na fechada, o que foi pago dela; na aberta, o que foi adiantado
      * @param falta     quanto da fatura fechada esses pagamentos não cobriram
      * @param previsto   parcelas que ainda vão entrar antes de a fatura aberta fechar
-     * @param semDetalhe limite que o banco já tomou sem dizer com qual compra; só na fatura aberta
+     * @param semDetalhe parte do total que o banco já cobra sem dizer de qual compra é; só na fatura aberta
      */
     public record Resumo(String mes, LocalDate vencimento, boolean aberta, BigDecimal total, BigDecimal parcelas,
                          BigDecimal compras, BigDecimal pix, BigDecimal ajustes, BigDecimal pago, BigDecimal falta,
@@ -178,7 +178,7 @@ public class FaturaService {
 
     /**
      * Fecha a conta da fatura aberta (a primeira) com o limite que o banco diz estar tomado. O que sobrar é
-     * compra que ele já reservou e ainda não enviou. Também separa o que foi pago além da fatura fechada.
+     * compra que já está na fatura do Nubank, mas que ele ainda não enviou, e por isso entra no total. Também separa o que foi pago além da fatura fechada.
      */
     private void conferir(List<Resumo> resumos, List<Transacao> tudo, LocalDate corte) {
         Resumo aberta = resumos.get(0);
@@ -195,7 +195,7 @@ public class FaturaService {
             semDetalhe = c.getUsado().subtract(c.getParcelasFuturas()).subtract(fechada.falta())
                 .subtract(aberta.total()).add(adiantado).max(BigDecimal.ZERO);
         }
-        resumos.set(0, new Resumo(aberta.mes(), aberta.vencimento(), true, aberta.total(), aberta.parcelas(),
+        resumos.set(0, new Resumo(aberta.mes(), aberta.vencimento(), true, aberta.total().add(semDetalhe), aberta.parcelas(),
             aberta.compras(), aberta.pix(), aberta.ajustes(), adiantado, aberta.falta(), aberta.previsto(), semDetalhe));
     }
 

@@ -167,6 +167,7 @@ class FinancasApplicationTests {
             totalAberto.add(new BigDecimal("1245.26")), new BigDecimal("1000.00"), null));
         String conferido = pedir("GET", "/api/faturas", null, null).body();
         assertTrue(conferido.contains("\"semDetalhe\":95.26"), conferido);
+        assertTrue(conferido.contains("\"aberta\":true,\"total\":" + totalAberto.add(new BigDecimal("95.26"))), conferido);
 
         assertEquals(204, pedir("POST", "/api/logout", null, null).statusCode());
         assertEquals(401, pedir("GET", "/api/resumo", null, null).statusCode());
