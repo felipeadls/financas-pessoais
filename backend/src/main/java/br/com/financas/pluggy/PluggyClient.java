@@ -130,6 +130,13 @@ public class PluggyClient {
                     proxima = pagina.next();
                 }
                 resumirNoRegistro(tipo, recebidas, hoje);
+                if (tipo == Conta.CARTAO_CREDITO) {
+                    diagnosticar(item, conta, chave, recebidas, leitura.faturas());
+                } else {
+                    recebidas.stream().filter(t -> data(t.date()).isAfter(hoje.minusDays(75)) && t.description() != null
+                            && t.description().toLowerCase().contains("fatura"))
+                        .forEach(t -> log.info("DIAG conta fatura {} {} {}", data(t.date()), t.type(), t.amount()));
+                }
                 Map<String, LocalDate> vencimentos = leitura.faturas().stream()
                     .collect(Collectors.toMap(Fatura::getId, Fatura::getVencimento, (a, x) -> a));
                 recebidas.stream()
@@ -157,6 +164,34 @@ public class PluggyClient {
             // As faturas são um complemento: sem elas, as compras ainda precisam entrar
             log.warn("Pluggy: faturas indisponíveis (HTTP {})", e.getStatusCode().value());
         }
+    }
+
+    /** TEMPORÁRIO: valores e datas para conferir a fatura, sem nomes de lojas. */
+    @SuppressWarnings("unchecked")
+    private void diagnosticar(String item, ContaPluggy conta, String chave, List<TransacaoPluggy> ts, List<Fatura> faturas) {
+        Map<String, Object> i = ler("/items/" + item, chave, Map.class);
+        log.info("DIAG item status={} execucao={} atualizado={} produtos={}", i.get("status"), i.get("executionStatus"),
+            i.get("lastUpdatedAt"), i.get("statusDetail"));
+        Map<String, Object> c = ler("/accounts/" + conta.id(), chave, Map.class);
+        log.info("DIAG cartao balance={} credito={}", c.get("balance"), c.get("creditData"));
+        List<Map<String, Object>> bs = (List<Map<String, Object>>) ler("/bills?accountId=" + conta.id(), chave, Map.class).get("results");
+        bs.stream().sorted((a, x) -> String.valueOf(x.get("dueDate")).compareTo(String.valueOf(a.get("dueDate")))).limit(4)
+            .forEach(f -> {
+                f.keySet().removeIf(k -> k.toLowerCase().endsWith("id"));
+                log.info("DIAG fatura {}", f);
+            });
+        LocalDate desde = LocalDate.now().minusDays(48);
+        ts.stream().filter(t -> !data(t.date()).isBefore(desde)).sorted(java.util.Comparator.comparing(TransacaoPluggy::date)).forEach(t -> {
+            var p = t.creditCardMetadata();
+            String d = t.description() == null ? "" : t.description().toLowerCase();
+            String tipo = d.contains("pagamento") ? "PAGTO" : d.contains("parcelamento") ? "FAT-PARC" : d.contains("pix") ? "PIX"
+                : d.contains("juros") || d.contains("multa") || d.contains("iof") || d.contains("encargo") || d.contains("saldo")
+                    || d.contains("rotativo") ? "ENCARGO:" + d : "COMPRA";
+            log.info("DIAG tx {} {} {} {} {} parc={}/{} fatura={}", data(t.date()), t.date().substring(11, 16), t.status(), t.type(),
+                t.amount() + " " + tipo, p == null ? null : p.installmentNumber(), p == null ? null : p.totalInstallments(),
+                p == null || p.billId() == null ? null : faturas.stream().filter(f -> f.getId().equals(p.billId()))
+                    .map(f -> f.getVencimento().toString()).findFirst().orElse("?"));
+        });
     }
 
     /** Só contagens, sem valores nem descrições, para entender o que o banco envia. */
