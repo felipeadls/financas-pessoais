@@ -1,5 +1,5 @@
-import { ArrowDownLeft, CreditCard, Landmark, Send } from 'lucide-react';
-import { faltaIdentificar, nomeDoMes, reais, reaisCheios } from '../formato.js';
+import { ArrowDownLeft, CircleHelp, CreditCard, Landmark, Layers, Send, ShoppingBag } from 'lucide-react';
+import { diaCurto, faltaIdentificar, nomeDoMes, reais, reaisCheios } from '../formato.js';
 import { IconeCategoria } from '../categorias.jsx';
 import Grafico from '../partes/Grafico.jsx';
 import Meses from '../partes/Meses.jsx';
@@ -10,11 +10,20 @@ import { Item } from '../partes/Lista.jsx';
 function comparar(resumo) {
   const anterior = resumo.historico.at(-2);
   if (!anterior || anterior.total <= 0) return null;
-  const diferenca = resumo.gastos - anterior.total;
-  const emAndamento = resumo.mes === new Date().toLocaleDateString('sv-SE').slice(0, 7);
-  const base = emAndamento ? `${nomeDoMes(anterior.mes)} inteiro` : nomeDoMes(anterior.mes);
-  if (Math.abs(diferenca) < 1) return `Igual a ${base}.`;
+  const agora = resumo.historico.at(-1).total;
+  const diferenca = agora - anterior.total;
+  const base = `${resumo.totalDaFatura === null ? '' : 'a de '}${nomeDoMes(anterior.mes)}${resumo.aberta ? ' inteira' : ''}`;
+  if (Math.abs(diferenca) < 1) return `Igual ${resumo.totalDaFatura === null ? 'a ' : ''}${base}.`;
   return `${reaisCheios(Math.abs(diferenca))} a ${diferenca < 0 ? 'menos' : 'mais'} que ${base}.`;
+}
+
+/** "Fecha em 13 de jan (faltam 21 dias). Vence em 20 de jan." */
+function prazos(resumo) {
+  if (resumo.totalDaFatura === null) return null;
+  if (!resumo.aberta) return `Venceu em ${diaCurto(resumo.vencimento)}.`;
+  const dias = Math.ceil((new Date(`${resumo.fim}T23:59:59`) - new Date()) / 86400000);
+  const falta = dias > 1 ? ` (faltam ${dias} dias)` : dias === 1 ? ' (falta 1 dia)' : '';
+  return `Junta compras até ${diaCurto(resumo.fim)}${falta}. Vence em ${diaCurto(resumo.vencimento)}.`;
 }
 
 const somar = (transacoes) => transacoes.reduce((soma, t) => soma + t.valor, 0);
@@ -27,6 +36,8 @@ export default function Inicio({ resumo, transacoes, categoriaDe, painel, aoEsco
   const pendente = painel.faturas.find((f) => !f.aberta);
   const semIdentificacao = transacoes.filter(faltaIdentificar).length;
   const comparacao = comparar(resumo);
+  const emFatura = resumo.totalDaFatura !== null;
+  const fatura = emFatura ? painel.faturas.find((f) => f.mes === resumo.mes) : null;
 
   return (
     <>
@@ -35,9 +46,10 @@ export default function Inicio({ resumo, transacoes, categoriaDe, painel, aoEsco
         <div className="capa-corpo">
           <div>
             <h1>
-              Você gastou
-              <Numero valor={resumo.gastos} className="capa-valor" />
+              {emFatura ? (resumo.aberta ? 'Fatura até agora' : 'Total da fatura') : 'Você gastou'}
+              <Numero valor={emFatura ? resumo.totalDaFatura : resumo.gastos} className="capa-valor" />
             </h1>
+            {emFatura && <p>{prazos(resumo)}</p>}
             {comparacao && <p>{comparacao}</p>}
           </div>
           <Grafico meses={resumo.historico} atual={resumo.mes} aoEscolher={aoEscolherMes} />
@@ -50,11 +62,36 @@ export default function Inicio({ resumo, transacoes, categoriaDe, painel, aoEsco
         </button>
       )}
 
-      <div className="quadros">
-        <Quadro cor="cartao" Icone={CreditCard} titulo="No cartão" valor={noCartao}
-          nota={faturaPaga > 0 ? `Pagou ${reaisCheios(faturaPaga)} de fatura` : null}
-          aoAbrir={() => aoIr('lancamentos', { onde: 'CARTAO_CREDITO', tipo: 'GASTO' })} />
-        <Quadro cor="conta" Icone={Landmark} titulo="Na conta" valor={naConta}
+      {fatura && (
+        <>
+          <h2 className="titulo-quadros">O que forma esta fatura</h2>
+          <div className="quadros">
+            <Quadro cor="parcelas" Icone={Layers} titulo="Parcelas" valor={fatura.parcelas} aoAbrir={() => aoIr('cartao')} />
+            <Quadro cor="compras" Icone={ShoppingBag} titulo="Gastos gerais" valor={fatura.compras}
+              aoAbrir={() => aoIr('lancamentos', { onde: 'CARTAO_CREDITO', tipo: 'GASTO' })} />
+            {fatura.pix >= 1 && (
+              <Quadro cor="pix" Icone={Send} titulo="Pix no crédito" valor={fatura.pix} aoAbrir={() => aoIr('cartao')} />
+            )}
+            {fatura.semDetalhe >= 1 && (
+              <Quadro cor="tinta-2" Icone={CircleHelp} titulo="Sem detalhe" valor={fatura.semDetalhe}
+                nota="O Nubank ainda não disse o que é" aoAbrir={() => aoIr('cartao')} />
+            )}
+            {Math.abs(fatura.ajustes) >= 1 && (
+              <Quadro cor="tinta-2" Icone={CircleHelp} titulo="Ajustes" valor={fatura.ajustes}
+                nota="Juros, adiantamentos e saldos" aoAbrir={() => aoIr('cartao')} />
+            )}
+          </div>
+          <h2 className="titulo-quadros">Na sua conta, no mesmo período</h2>
+        </>
+      )}
+      <div className={fatura ? 'quadros quadros-3' : 'quadros'}>
+        {!fatura && (
+          <Quadro cor="cartao" Icone={CreditCard} titulo="No cartão" valor={noCartao}
+            nota={faturaPaga > 0 ? `Pagou ${reaisCheios(faturaPaga)} de fatura` : null}
+            aoAbrir={() => aoIr('lancamentos', { onde: 'CARTAO_CREDITO', tipo: 'GASTO' })} />
+        )}
+        <Quadro cor="conta" Icone={Landmark} titulo={fatura ? 'Gastou' : 'Na conta'} valor={naConta}
+          nota={fatura && faturaPaga > 0 ? `Pagou ${reaisCheios(faturaPaga)} de fatura` : null}
           aoAbrir={() => aoIr('lancamentos', { onde: 'CONTA_CORRENTE', tipo: 'GASTO' })} />
         <Quadro cor="recebido" Icone={ArrowDownLeft} titulo="Recebeu" valor={resumo.entradas}
           aoAbrir={() => aoIr('lancamentos', { tipo: 'ENTRADA' })} />
@@ -64,7 +101,7 @@ export default function Inicio({ resumo, transacoes, categoriaDe, painel, aoEsco
 
       {semIdentificacao > 0 && (
         <button className="convite" onClick={() => aoIr('lancamentos', { identificar: true })}>
-          <span><strong>{semIdentificacao} {semIdentificacao === 1 ? 'lançamento' : 'lançamentos'}</strong> sem identificação em {nomeDoMes(resumo.mes)}</span>
+          <span><strong>{semIdentificacao} {semIdentificacao === 1 ? 'lançamento' : 'lançamentos'}</strong> sem identificação {emFatura ? 'nesta fatura' : `em ${nomeDoMes(resumo.mes)}`}</span>
           <span className="identificar">Identificar</span>
         </button>
       )}
@@ -95,7 +132,7 @@ export default function Inicio({ resumo, transacoes, categoriaDe, painel, aoEsco
             <button className="link" onClick={() => aoIr('lancamentos')}>Ver todos</button>
           </div>
           {transacoes.length === 0
-            ? <p className="secundario">Nenhum lançamento em {nomeDoMes(resumo.mes)}.</p>
+            ? <p className="secundario">Nenhum lançamento neste período.</p>
             : (
               <ul className="cartao">
                 {transacoes.slice(0, 4).map((t) => (

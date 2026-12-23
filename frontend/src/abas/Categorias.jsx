@@ -18,7 +18,7 @@ export default function Categorias({ resumo, transacoes, categoriaDe, aoEscolher
         <Meses resumo={resumo} aoEscolher={aoEscolherMes} />
       </header>
       {resumo.categorias.length === 0
-        ? <p className="nada">Nenhum gasto neste mês.</p>
+        ? <p className="nada">Nenhum gasto neste período.</p>
         : (
           <>
             <p className="total-da-aba"><Numero valor={resumo.gastos} /> em gastos</p>

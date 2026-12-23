@@ -57,7 +57,8 @@ public class PluggyClient {
     record PagamentoDeFatura(BigDecimal amount) {
     }
 
-    record FaturaPluggy(String id, String dueDate, BigDecimal totalAmount, List<PagamentoDeFatura> payments) {
+    record FaturaPluggy(String id, String dueDate, BigDecimal totalAmount, List<PagamentoDeFatura> payments,
+                        String billClosingDate) {
 
         BigDecimal pago() {
             return payments == null || payments.isEmpty() ? null
@@ -171,7 +172,8 @@ public class PluggyClient {
             ler("/bills?accountId=" + conta.id(), chave, Faturas.class).results().stream()
                 .filter(f -> f.dueDate() != null && f.totalAmount() != null)
                 .map(f -> new Fatura(f.id(), conta.id(), data(f.dueDate()),
-                    f.totalAmount().setScale(2, RoundingMode.HALF_UP), f.pago()))
+                    f.totalAmount().setScale(2, RoundingMode.HALF_UP), f.pago(),
+                    f.billClosingDate() == null ? null : data(f.billClosingDate())))
                 .forEach(leitura.faturas()::add);
         } catch (RestClientResponseException e) {
             // As faturas são um complemento: sem elas, as compras ainda precisam entrar

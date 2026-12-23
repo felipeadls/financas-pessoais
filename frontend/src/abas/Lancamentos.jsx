@@ -81,7 +81,7 @@ export default function Lancamentos({ resumo, transacoes, categoriaDe, filtro, a
         ? <ListaPorDia transacoes={visiveis} categoriaDe={categoriaDe} aoAbrir={aoAbrir} />
         : (
           <div className="nada">
-            <p>{identificar && semIdentificacao === 0 ? 'Tudo identificado neste mês.' : filtrando ? 'Nenhum lançamento deste mês combina com o filtro.' : 'Nenhum lançamento neste mês.'}</p>
+            <p>{identificar && semIdentificacao === 0 ? 'Tudo identificado neste período.' : filtrando ? 'Nenhum lançamento deste período combina com o filtro.' : 'Nenhum lançamento neste período.'}</p>
             {filtrando && <button className="botao" onClick={limpar}>Limpar filtros</button>}
           </div>
         )}

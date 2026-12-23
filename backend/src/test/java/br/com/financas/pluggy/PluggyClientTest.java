@@ -46,7 +46,7 @@ class PluggyClientTest {
                 {"id":"6","date":"2026-01-10T03:00:00.000Z","description":"Pagamento recebido","amount":-20,"type":"CREDIT","status":"POSTED"}
                 ],"next":null}""";
             case "/bills?accountId=c2" -> """
-                {"results":[{"id":"f1","dueDate":"2026-01-15T00:00:00.000Z","totalAmount":321.4955,"payments":[{"amount":200},{"amount":121.5}]}]}""";
+                {"results":[{"id":"f1","dueDate":"2026-01-15T00:00:00.000Z","billClosingDate":"2026-01-07T00:00:00.000Z","totalAmount":321.4955,"payments":[{"amount":200},{"amount":121.5}]}]}""";
             case "/items/item-1" -> "{\"lastUpdatedAt\":\"2026-01-10T12:00:00.000Z\"}";
             default -> null;
         };
@@ -104,6 +104,7 @@ class PluggyClientTest {
             assertEquals(new BigDecimal("600"), leitura.cartoes().getFirst().getUsado());
             assertEquals(new BigDecimal("9"), leitura.cartoes().getFirst().getParcelasFuturas());
             assertEquals(new BigDecimal("321.50"), leitura.faturas().getFirst().getTotal());
+            assertEquals(LocalDate.of(2026, 1, 7), leitura.faturas().getFirst().getFechamento());
             assertEquals(new BigDecimal("321.5"), leitura.faturas().getFirst().getPago());
             assertEquals(LocalDate.of(2026, 1, 15), leitura.faturas().getFirst().getVencimento());
         } finally {

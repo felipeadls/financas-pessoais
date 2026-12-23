@@ -6,7 +6,6 @@ import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -17,6 +16,8 @@ import org.springframework.transaction.annotation.Transactional;
 import br.com.financas.categoria.Categoria;
 import br.com.financas.categoria.Categoria.Tipo;
 import br.com.financas.extrato.Conta;
+import br.com.financas.fatura.FaturaService;
+import br.com.financas.fatura.FaturaService.Ciclo;
 
 @Service
 public class TransacaoService {
@@ -40,9 +41,14 @@ public class TransacaoService {
     public record GastoMes(String mes, BigDecimal total) {
     }
 
-    /** primeiroMes e ultimoMes são null enquanto nada foi importado. */
-    public record Resumo(String mes, String primeiroMes, String ultimoMes, BigDecimal entradas, BigDecimal gastos,
-                         BigDecimal pixEnviado,
+    /**
+     * @param mes           o da fatura, que é o do vencimento; do calendário quando não há faturas
+     * @param totalDaFatura null quando o período é um mês do calendário
+     * @param gastos        compras do cartão e da conta, sem o que já tinha sido contado antes, como fatura parcelada
+     */
+    public record Resumo(String mes, String primeiroMes, String ultimoMes, LocalDate inicio, LocalDate fim,
+                         LocalDate vencimento, boolean aberta, BigDecimal totalDaFatura, BigDecimal entradas,
+                         BigDecimal gastos, BigDecimal pixEnviado,
                          List<GastoCategoria> categorias, List<GastoMes> historico) {
     }
 
@@ -56,61 +62,75 @@ public class TransacaoService {
 
     private final TransacaoRepository transacoes;
     private final RegraRepository regras;
+    private final FaturaService faturas;
 
-    public TransacaoService(TransacaoRepository transacoes, RegraRepository regras) {
+    public TransacaoService(TransacaoRepository transacoes, RegraRepository regras, FaturaService faturas) {
         this.transacoes = transacoes;
         this.regras = regras;
+        this.faturas = faturas;
     }
 
     @Transactional(readOnly = true)
     public List<Item> listar(YearMonth mes) {
-        return transacoes.findByDataBetweenOrderByDataDescIdDesc(mes.atDay(1), mes.atEndOfMonth()).stream()
-            .map(Item::de)
-            .toList();
+        return faturas.ciclos().stream().filter(c -> c.mes().equals(mes.toString())).findFirst()
+            .map(c -> doCiclo(c).stream().map(Item::de).toList())
+            .orElse(List.of());
     }
 
-    /** Sem mês informado, resume o mais recente que tem lançamentos. */
+    /** Sem período informado, ou com um que não existe, resume o mais recente. */
     @Transactional(readOnly = true)
     public Resumo resumir(YearMonth pedido) {
-        YearMonth primeiro = transacoes.findFirstByOrderByDataAsc().map(t -> YearMonth.from(t.getData())).orElse(null);
-        YearMonth ultimo = transacoes.findFirstByOrderByDataDesc().map(t -> YearMonth.from(t.getData())).orElse(null);
-        YearMonth mes = pedido != null ? pedido : ultimo != null ? ultimo : YearMonth.now();
-        YearMonth inicio = mes.minusMonths(MESES_NO_HISTORICO - 1);
+        List<Ciclo> ciclos = faturas.ciclos();
+        if (ciclos.isEmpty()) {
+            return new Resumo(YearMonth.now().toString(), null, null, null, null, null, true, null, BigDecimal.ZERO,
+                BigDecimal.ZERO, BigDecimal.ZERO, List.of(), List.of());
+        }
+        int posicao = 0;
+        for (int i = 0; i < ciclos.size(); i++) {
+            if (pedido != null && ciclos.get(i).mes().equals(pedido.toString())) {
+                posicao = i;
+            }
+        }
+        Ciclo ciclo = ciclos.get(posicao);
 
         BigDecimal entradas = BigDecimal.ZERO;
         BigDecimal pixEnviado = BigDecimal.ZERO;
         Map<Categoria, BigDecimal> porCategoria = new EnumMap<>(Categoria.class);
-        Map<YearMonth, BigDecimal> porMes = new HashMap<>();
-
-        for (Transacao t : transacoes.findByDataBetweenOrderByDataDescIdDesc(inicio.atDay(1), mes.atEndOfMonth())) {
-            YearMonth mesDaTransacao = YearMonth.from(t.getData());
+        for (Transacao t : doCiclo(ciclo)) {
             Categoria categoria = t.getCategoria();
             if (categoria.tipo() == Tipo.GASTO) {
                 // Saída é negativa, então o gasto é o oposto; um estorno (positivo) abate o total.
-                BigDecimal gasto = t.getValor().negate();
-                porMes.merge(mesDaTransacao, gasto, BigDecimal::add);
-                if (mesDaTransacao.equals(mes)) {
-                    porCategoria.merge(categoria, gasto, BigDecimal::add);
-                }
-            } else if (categoria.tipo() == Tipo.ENTRADA && mesDaTransacao.equals(mes)) {
+                porCategoria.merge(categoria, t.getValor().negate(), BigDecimal::add);
+            } else if (categoria.tipo() == Tipo.ENTRADA) {
                 entradas = entradas.add(t.getValor());
-            } else if (categoria == Categoria.PIX && mesDaTransacao.equals(mes)) {
+            } else if (categoria == Categoria.PIX) {
                 pixEnviado = pixEnviado.subtract(t.getValor());
             }
         }
-
         List<GastoCategoria> categorias = porCategoria.entrySet().stream()
             .map(e -> new GastoCategoria(e.getKey(), e.getValue()))
             .sorted(Comparator.comparing(GastoCategoria::total).reversed())
             .toList();
 
         List<GastoMes> historico = new ArrayList<>();
-        for (YearMonth m = inicio; !m.isAfter(mes); m = m.plusMonths(1)) {
-            historico.add(new GastoMes(m.toString(), porMes.getOrDefault(m, BigDecimal.ZERO)));
+        for (Ciclo c : ciclos.subList(posicao, Math.min(posicao + MESES_NO_HISTORICO, ciclos.size()))) {
+            historico.addFirst(new GastoMes(c.mes(), c.totalDaFatura() != null ? c.totalDaFatura() : gastosDe(c)));
         }
 
-        return new Resumo(mes.toString(), texto(primeiro), texto(ultimo), entradas,
-            porMes.getOrDefault(mes, BigDecimal.ZERO), pixEnviado, categorias, historico);
+        return new Resumo(ciclo.mes(), ciclos.getLast().mes(), ciclos.getFirst().mes(), ciclo.inicio(), ciclo.fim(),
+            ciclo.vencimento(), ciclo.aberta(), ciclo.totalDaFatura(), entradas, gastosDe(ciclo), pixEnviado,
+            categorias, historico);
+    }
+
+    private BigDecimal gastosDe(Ciclo ciclo) {
+        return doCiclo(ciclo).stream().filter(t -> t.getCategoria().tipo() == Tipo.GASTO)
+            .map(t -> t.getValor().negate()).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /** A folga nas datas existe porque o banco pode lançar numa fatura uma compra bem anterior a ela. */
+    private List<Transacao> doCiclo(Ciclo ciclo) {
+        return transacoes.findByDataBetweenOrderByDataDescIdDesc(ciclo.inicio().minusMonths(3), ciclo.fim().plusMonths(1))
+            .stream().filter(ciclo.contem()).toList();
     }
 
     @Transactional
@@ -142,9 +162,5 @@ public class TransacaoService {
     private Transacao buscar(Long id) {
         return transacoes.findById(id)
             .orElseThrow(() -> new NoSuchElementException("Este lançamento não existe mais. Atualize a página."));
-    }
-
-    private static String texto(YearMonth mes) {
-        return mes == null ? null : mes.toString();
     }
 }

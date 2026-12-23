@@ -98,6 +98,7 @@ button:disabled { cursor: default; opacity: .45; }
 .topo { padding-right: 3.25rem; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem 1rem; padding-top: 1.5rem; margin-bottom: 1rem; }
 .meses { display: flex; align-items: center; font-weight: 600; }
 .meses span { min-width: 10.5rem; text-align: center; }
+.meses small { display: block; font-size: .85rem; font-weight: 500; line-height: 1.2; opacity: .85; }
 .topo .meses { margin: 0 -.6rem; }
 .cabecalho { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 
@@ -123,6 +124,8 @@ button:disabled { cursor: default; opacity: .45; }
 .alerta { display: block; width: 100%; margin-top: 1rem; padding: .9rem 1.1rem; border-radius: 14px; background: color-mix(in oklab, var(--parcelas) 16%, var(--papel)); text-align: left; }
 .alerta:hover { background: color-mix(in oklab, var(--parcelas) 24%, var(--papel)); }
 .quadros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin-top: 1rem; }
+.titulo-quadros { margin-top: 1.5rem; font-size: 1.15rem; }
+.titulo-quadros + .quadros { margin-top: .6rem; }
 .quadro { min-width: 0; display: grid; align-content: start; gap: .15rem; padding: .9rem 1rem; border-radius: 18px; background: color-mix(in oklab, var(--cor) 13%, var(--papel)); text-align: left; transition: background .15s, scale .1s; }
 .quadro:hover { background: color-mix(in oklab, var(--cor) 21%, var(--papel)); }
 .quadro:active { scale: .97; }
@@ -258,6 +261,7 @@ button:disabled { cursor: default; opacity: .45; }
   .capa .meses { justify-content: start; }
   .capa-corpo { grid-template-columns: 1fr minmax(0, 24rem); align-items: end; }
   .quadros { grid-template-columns: repeat(4, 1fr); }
+  .quadros-3 { grid-template-columns: repeat(3, 1fr); }
   .deslizar { flex-wrap: wrap; margin: 0; padding: .3rem 0; }
   .duas-colunas { grid-template-columns: 1fr 1fr; gap: 2rem; }
   .detalhe { margin: auto; border-radius: 20px; }

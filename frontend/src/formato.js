@@ -2,10 +2,11 @@ const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL
 
 const moedaCheia = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 
-export const reais = (valor) => moeda.format(valor);
+// Somar zero evita "-R$ 0", que é como o zero negativo sai formatado
+export const reais = (valor) => moeda.format(valor + 0);
 
 /** Sem centavos, para os números grandes que são lidos de relance. */
-export const reaisCheios = (valor) => moedaCheia.format(valor);
+export const reaisCheios = (valor) => moedaCheia.format(Math.round(valor) + 0);
 
 // Meio-dia evita que o fuso horário jogue a data para o dia anterior
 const data = (iso) => new Date(`${iso}T12:00:00`);
@@ -48,6 +49,10 @@ const SEM_DONO = ['PIX', 'PIX_CREDITO', 'OUTROS', 'OUTRAS_ENTRADAS'];
 
 /** O banco não explica Pix e compras sem categoria; só a pessoa sabe o que foram. */
 export const faltaIdentificar = (t) => SEM_DONO.includes(t.categoria) && !t.anotacao && !t.pessoa && !t.fonte;
+
+/** "Fatura de janeiro" ou, sem faturas do banco, só o mês. */
+export const nomeDoPeriodo = (resumo) =>
+  resumo.totalDaFatura === null ? mesComAno(resumo.mes) : `Fatura de ${nomeDoMes(resumo.mes)}`;
 
 export const semAcento = (texto) => texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 

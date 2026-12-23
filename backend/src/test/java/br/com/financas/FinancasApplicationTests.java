@@ -169,6 +169,15 @@ class FinancasApplicationTests {
         assertTrue(conferido.contains("\"semDetalhe\":95.26"), conferido);
         assertTrue(conferido.contains("\"aberta\":true,\"total\":" + totalAberto.add(new BigDecimal("95.26"))), conferido);
 
+        // Com faturas, o período do app é a fatura: a compra de 08/12 é de dezembro e a parcela de 13/12, de janeiro
+        String ciclo = pedir("GET", "/api/resumo", null, null).body();
+        assertTrue(ciclo.contains("\"mes\":\"2027-01\",\"primeiroMes\":\"2026-12\",\"ultimoMes\":\"2027-01\","
+            + "\"inicio\":\"2026-12-13\",\"fim\":\"2027-01-12\",\"vencimento\":\"2027-01-21\",\"aberta\":true,"
+            + "\"totalDaFatura\":" + totalAberto.add(new BigDecimal("95.26"))), ciclo);
+        String deJaneiro = pedir("GET", "/api/transacoes?mes=2027-01", null, null).body();
+        assertTrue(deJaneiro.contains("Notebook 10/10") && !deJaneiro.contains("Notebook 9/10"), deJaneiro);
+        assertTrue(pedir("GET", "/api/transacoes?mes=2026-12", null, null).body().contains("Notebook 9/10"));
+
         assertEquals(204, pedir("POST", "/api/logout", null, null).statusCode());
         assertEquals(401, pedir("GET", "/api/resumo", null, null).statusCode());
 

@@ -1,10 +1,10 @@
 import { mesComAno, mesCurto, reais } from '../formato.js';
 
-/** Gastos dos últimos seis meses. Cada barra também leva ao mês. */
+/** Total das últimas seis faturas. Cada barra também leva à fatura. */
 export default function Grafico({ meses, atual, aoEscolher }) {
   const maior = Math.max(...meses.map((m) => m.total), 1);
   return (
-    <div className="grafico" role="group" aria-label="Gastos por mês">
+    <div className="grafico" role="group" aria-label="Total por fatura">
       {meses.map(({ mes, total }) => (
         <button key={mes} className="coluna" aria-current={mes === atual ? 'true' : undefined}
           aria-label={`${mesComAno(mes)}: ${reais(total)}`} onClick={() => aoEscolher(mes)}>

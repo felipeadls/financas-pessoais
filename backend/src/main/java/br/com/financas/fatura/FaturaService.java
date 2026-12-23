@@ -55,6 +55,14 @@ public class FaturaService {
     public record ItemDaFatura(Grupo grupo, TransacaoService.Item transacao) {
     }
 
+    /**
+     * O período que o app inteiro mostra: uma fatura, com o que passou na conta enquanto ela juntava compras.
+     * Sem nenhuma fatura do banco, é o mês do calendário, e totalDaFatura fica null.
+     */
+    public record Ciclo(String mes, LocalDate inicio, LocalDate fim, LocalDate vencimento, boolean aberta,
+                        BigDecimal totalDaFatura, Predicate<Transacao> contem) {
+    }
+
     /** Uma fatura e o critério que diz quais lançamentos são dela. */
     private record Periodo(String mes, LocalDate vencimento, boolean aberta, BigDecimal totalDoBanco, BigDecimal pagoNoBanco,
                            Predicate<Transacao> contem, Predicate<Transacao> paga) {
@@ -112,6 +120,49 @@ public class FaturaService {
         return tudo.stream().filter(t -> ehPagamento(t) ? periodo.paga().test(t) : periodo.contem().test(t))
             .map(t -> new ItemDaFatura(grupo(t), TransacaoService.Item.de(t)))
             .toList();
+    }
+
+    /** Do mais novo para o mais antigo; vazio enquanto não há lançamentos. */
+    @Transactional(readOnly = true)
+    public List<Ciclo> ciclos() {
+        List<Fatura> fechadas = faturas.findAllByOrderByVencimentoDesc();
+        if (fechadas.isEmpty()) {
+            return mesesDoCalendario();
+        }
+        Map<String, BigDecimal> totais = painel().faturas().stream()
+            .collect(Collectors.toMap(Resumo::mes, Resumo::total, (a, b) -> a));
+        List<Periodo> periodos = periodos(semPagamentos(doCartao(LocalDate.now())), fechadas);
+        List<Ciclo> ciclos = new ArrayList<>();
+        for (int i = 0; i < periodos.size(); i++) {
+            Periodo p = periodos.get(i);
+            LocalDate fecha = i == 0 ? fechadas.getFirst().getFechamento().plusMonths(1)
+                : fechadas.get(i - 1).getFechamento();
+            LocalDate inicio = i < fechadas.size() ? fechadas.get(i).getFechamento() : fecha.minusMonths(1);
+            ciclos.add(new Ciclo(p.mes(), inicio, fecha.minusDays(1),
+                p.vencimento() == null ? proximoVencimento(fechadas) : p.vencimento(), p.aberta(), totais.get(p.mes()),
+                t -> t.getConta() == Conta.CARTAO_CREDITO && !ehPagamento(t) ? p.contem().test(t)
+                    : !t.getData().isBefore(inicio) && t.getData().isBefore(fecha)));
+        }
+        return ciclos;
+    }
+
+    private List<Ciclo> mesesDoCalendario() {
+        YearMonth primeiro = transacoes.findFirstByOrderByDataAsc().map(t -> YearMonth.from(t.getData())).orElse(null);
+        YearMonth ultimo = transacoes.findFirstByOrderByDataDesc().map(t -> YearMonth.from(t.getData())).orElse(null);
+        List<Ciclo> meses = new ArrayList<>();
+        for (YearMonth m = ultimo; m != null && !m.isBefore(primeiro); m = m.minusMonths(1)) {
+            YearMonth mes = m;
+            meses.add(new Ciclo(mes.toString(), mes.atDay(1), mes.atEndOfMonth(), null, mes.equals(YearMonth.now()), null,
+                t -> YearMonth.from(t.getData()).equals(mes)));
+        }
+        return meses;
+    }
+
+    /** Fim de semana e feriado só empurram o vencimento para frente, então o menor dia recente é o combinado. */
+    private static LocalDate proximoVencimento(List<Fatura> fechadas) {
+        YearMonth mes = YearMonth.from(fechadas.getFirst().getVencimento()).plusMonths(1);
+        int dia = fechadas.stream().limit(6).mapToInt(f -> f.getVencimento().getDayOfMonth()).min().orElseThrow();
+        return mes.atDay(Math.min(dia, mes.lengthOfMonth()));
     }
 
     private List<Transacao> doCartao(LocalDate hoje) {

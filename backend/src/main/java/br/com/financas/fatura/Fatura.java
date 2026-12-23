@@ -30,19 +30,24 @@ public class Fatura {
     @Column(precision = 14, scale = 2)
     private BigDecimal pago;
 
+    /** Primeiro dia que já conta para a fatura seguinte; null quando o banco não informou. */
+    private LocalDate fechamento;
+
     protected Fatura() {
     }
 
     public Fatura(String id, String cartao, LocalDate vencimento, BigDecimal total) {
-        this(id, cartao, vencimento, total, null);
+        this(id, cartao, vencimento, total, null, null);
     }
 
-    public Fatura(String id, String cartao, LocalDate vencimento, BigDecimal total, BigDecimal pago) {
+    public Fatura(String id, String cartao, LocalDate vencimento, BigDecimal total, BigDecimal pago,
+                  LocalDate fechamento) {
         this.id = id;
         this.cartao = cartao;
         this.vencimento = vencimento;
         this.total = total;
         this.pago = pago;
+        this.fechamento = fechamento;
     }
 
     public String getId() {
@@ -59,6 +64,11 @@ public class Fatura {
 
     public BigDecimal getTotal() {
         return total;
+    }
+
+    /** Sem a informação do banco, vale o intervalo habitual de oito dias até o vencimento. */
+    public LocalDate getFechamento() {
+        return fechamento == null ? vencimento.minusDays(8) : fechamento;
     }
 
     public BigDecimal getPago() {
