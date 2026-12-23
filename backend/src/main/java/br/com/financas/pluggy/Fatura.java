@@ -36,6 +36,10 @@ public class Fatura {
         this.total = total;
     }
 
+    String getId() {
+        return id;
+    }
+
     String getCartao() {
         return cartao;
     }

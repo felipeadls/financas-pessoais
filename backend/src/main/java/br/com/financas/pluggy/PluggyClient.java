@@ -51,7 +51,7 @@ public class PluggyClient {
     record Faturas(List<FaturaPluggy> results) {
     }
 
-    record Parcelamento(Integer installmentNumber, Integer totalInstallments, String purchaseDate) {
+    record Parcelamento(Integer installmentNumber, Integer totalInstallments, String purchaseDate, String billId) {
     }
 
     /** Tudo o que uma busca trouxe. */
@@ -127,6 +127,9 @@ public class PluggyClient {
                     proxima = pagina.next();
                 }
                 resumirNoRegistro(tipo, recebidas, hoje);
+                if (tipo == Conta.CARTAO_CREDITO) {
+                    diagnosticar(recebidas, leitura.faturas(), hoje);
+                }
                 recebidas.stream()
                     // Na conta, pendente é agendamento ou bloqueio. No cartão, é compra feita em fatura aberta.
                     .filter(t -> tipo == Conta.CARTAO_CREDITO || !"PENDING".equals(t.status()))
@@ -172,6 +175,40 @@ public class PluggyClient {
 
     private <T> T ler(String caminho, String chave, Class<T> tipo) {
         return http.get().uri(URI.create(url + caminho)).header("X-API-KEY", chave).retrieve().body(tipo);
+    }
+
+    /** TEMPORÁRIO: formato das parcelas e faturas, sem nomes nem valores. */
+    private static void diagnosticar(List<TransacaoPluggy> ts, List<Fatura> faturas, LocalDate hoje) {
+        for (Fatura f : faturas) {
+            var itens = ts.stream().filter(t -> t.creditCardMetadata() != null
+                && f.getId().equals(t.creditCardMetadata().billId())).toList();
+            BigDecimal compras = itens.stream().filter(t -> !(t.amount().signum() < 0 && t.description() != null
+                    && t.description().toLowerCase().contains("pagamento")))
+                .map(TransacaoPluggy::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
+            log.info("DIAG fatura venc={} itens={} de={} ate={} confere={}", f.getVencimento(), itens.size(),
+                itens.stream().map(t -> data(t.date())).min(LocalDate::compareTo).orElse(null),
+                itens.stream().map(t -> data(t.date())).max(LocalDate::compareTo).orElse(null),
+                compras.subtract(f.getTotal()).abs().compareTo(BigDecimal.ONE) <= 0);
+        }
+        var soltas = ts.stream().filter(t -> t.creditCardMetadata() == null || t.creditCardMetadata().billId() == null).toList();
+        java.util.Map<String, Long> porMes = new java.util.TreeMap<>();
+        soltas.forEach(t -> porMes.merge(data(t.date()).toString().substring(0, 7) + "/" + t.status()
+            + (t.creditCardMetadata() != null && t.creditCardMetadata().installmentNumber() != null ? "/parc" : ""), 1L, Long::sum));
+        log.info("DIAG sem fatura: {}", porMes);
+        log.info("DIAG pix no cartao: {}", ts.stream().filter(t -> t.description() != null
+            && t.description().toLowerCase().contains("pix")).count());
+        log.info("DIAG formatos de descricao parcelada: {}", ts.stream().filter(t -> t.creditCardMetadata() != null
+                && t.creditCardMetadata().installmentNumber() != null && t.description() != null)
+            .map(t -> t.description().replaceAll("\\p{L}+", "a").replaceAll("\\d+", "0")).distinct().limit(12).toList());
+        ts.stream().filter(t -> t.amount().compareTo(new BigDecimal("340")) >= 0 && t.amount().compareTo(new BigDecimal("400")) <= 0)
+            .forEach(t -> {
+                var p = t.creditCardMetadata();
+                log.info("DIAG faixa data={} {} parcela={}/{} compra={} fatura={}", data(t.date()), t.status(),
+                    p == null ? null : p.installmentNumber(), p == null ? null : p.totalInstallments(),
+                    p == null || p.purchaseDate() == null ? null : p.purchaseDate().substring(0, 10),
+                    p == null || p.billId() == null ? null : faturas.stream().filter(f -> f.getId().equals(p.billId()))
+                        .map(f -> f.getVencimento().toString()).findFirst().orElse("desconhecida"));
+            });
     }
 
     /** O sinal do valor muda entre conta e cartão; o campo type (DEBIT = saída) vale para os dois. */
