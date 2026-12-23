@@ -1,0 +1,71 @@
+package br.com.financas.pluggy;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+
+import br.com.financas.extrato.Lancamento;
+import br.com.financas.transacao.ImportacaoService;
+import br.com.financas.transacao.Origem;
+
+@Service
+public class SincronizacaoService {
+
+    private static final Logger log = LoggerFactory.getLogger(SincronizacaoService.class);
+    private static final Duration INTERVALO_AUTOMATICO = Duration.ofHours(6);
+
+    /** sucessoEm é null enquanto nenhuma sincronização deu certo. */
+    public record Situacao(boolean configurada, Instant sucessoEm, boolean vencida) {
+    }
+
+    private final PluggyClient pluggy;
+    private final ImportacaoService importacao;
+    private final SincronizacaoRepository historico;
+
+    public SincronizacaoService(PluggyClient pluggy, ImportacaoService importacao, SincronizacaoRepository historico) {
+        this.pluggy = pluggy;
+        this.importacao = importacao;
+        this.historico = historico;
+    }
+
+    public Situacao situacao() {
+        var ultima = historico.findById(Sincronizacao.ID);
+        boolean vencida = ultima.isEmpty()
+            || ultima.get().getTentativaEm().isBefore(Instant.now().minus(INTERVALO_AUTOMATICO));
+        return new Situacao(pluggy.configurado(), ultima.map(Sincronizacao::getSucessoEm).orElse(null), vencida);
+    }
+
+    /** Usada pelo agendamento. Não faz nada se rodou há pouco tempo. */
+    public void sincronizarSeVencida() {
+        Situacao atual = situacao();
+        if (atual.configurada() && atual.vencida()) {
+            sincronizar();
+        }
+    }
+
+    /** Na primeira vez busca 12 meses; depois, 45 dias, para pegar o que o banco confirma com atraso. */
+    public int sincronizar() {
+        if (!pluggy.configurado()) {
+            throw new IllegalStateException("A conexão com a Pluggy ainda não foi configurada.");
+        }
+        Instant sucessoAnterior = situacao().sucessoEm();
+        historico.save(new Sincronizacao(Instant.now(), sucessoAnterior));
+        LocalDate hoje = LocalDate.now();
+        LocalDate desde = sucessoAnterior == null ? hoje.minusMonths(12) : hoje.minusDays(45);
+        try {
+            List<Lancamento> lancamentos = pluggy.buscar(desde);
+            int novas = lancamentos.isEmpty() ? 0 : importacao.importar(lancamentos, Origem.PLUGGY).novas();
+            historico.save(new Sincronizacao(Instant.now(), Instant.now()));
+            return novas;
+        } catch (RuntimeException e) {
+            log.error("A sincronização com a Pluggy falhou", e);
+            throw new IllegalStateException(
+                "Não consegui buscar os dados na Pluggy. Confira as chaves, o Item ID e a conexão em meu.pluggy.ai.", e);
+        }
+    }
+}

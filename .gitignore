@@ -1,0 +1,12 @@
+# Dados bancários: nunca versionar
+dados/
+*.ofx
+*.csv
+!exemplos/*
+.env
+
+target/
+node_modules/
+.idea/
+*.iml
+.vscode/

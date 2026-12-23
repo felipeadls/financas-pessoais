@@ -1,0 +1,69 @@
+package br.com.financas.categoria;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+
+import org.junit.jupiter.api.Test;
+
+import br.com.financas.extrato.Conta;
+import br.com.financas.extrato.Lancamento;
+
+class CategorizadorTest {
+
+    private static Categoria cartao(String descricao, String valor) {
+        return sugerir(Conta.CARTAO_CREDITO, descricao, valor);
+    }
+
+    private static Categoria conta(String descricao, String valor) {
+        return sugerir(Conta.CONTA_CORRENTE, descricao, valor);
+    }
+
+    private static Categoria sugerir(Conta conta, String descricao, String valor) {
+        return Categorizador.sugerir(
+            new Lancamento(conta, LocalDate.of(2026, 12, 1), new BigDecimal(valor), descricao, null));
+    }
+
+    @Test
+    void reconheceEstabelecimentos() {
+        assertEquals(Categoria.RESTAURANTES, cartao("Ifd*Pizzaria do Zé", "-60"));
+        assertEquals(Categoria.RESTAURANTES, cartao("Uber *Eats", "-40"));
+        assertEquals(Categoria.TRANSPORTE, cartao("Uber *Trip", "-18"));
+        assertEquals(Categoria.COMPRAS, cartao("Mercadolivre*3Produtos", "-90"));
+        assertEquals(Categoria.MERCADO, conta("Compra no débito - Supermercado São José", "-200"));
+        assertEquals(Categoria.SAUDE, cartao("Farmácia Popular", "-30"));
+        assertEquals(Categoria.OUTROS, cartao("Barbearia Central", "-45"));
+    }
+
+    @Test
+    void naoContaOMesmoDinheiroDuasVezes() {
+        assertEquals(Categoria.PAGAMENTO_FATURA, cartao("Pagamento recebido", "900"));
+        assertEquals(Categoria.PAGAMENTO_FATURA, conta("Pagamento de fatura", "-900"));
+        assertEquals(Categoria.INVESTIMENTOS, conta("Aplicação RDB", "-500"));
+        assertEquals(Categoria.ENTRE_CONTAS,
+            conta("Valor adicionado na conta por cartão de crédito - Fulano", "100"));
+    }
+
+    @Test
+    void estornoFicaNaCategoriaDaLoja() {
+        assertEquals(Categoria.COMPRAS, cartao("Estorno de \"Amazon\"", "80"));
+    }
+
+    @Test
+    void pixParaPessoaNaoViraMercado() {
+        assertEquals(Categoria.PIX,
+            conta("Transferência enviada pelo Pix - João Mercado - •••.123.456-•• - BANCO X", "-50"));
+        assertEquals(Categoria.OUTRAS_ENTRADAS,
+            conta("Transferência recebida pelo Pix - Ana Lima - •••.123.456-•• - BANCO X", "50"));
+    }
+
+    @Test
+    void agrupaParcelasEPixDaMesmaPessoa() {
+        assertEquals("kabum", Categorizador.estabelecimento("Kabum - Parcela 3/10"));
+        assertEquals("transferencia enviada pelo pix ana lima",
+            Categorizador.estabelecimento("Transferência enviada pelo Pix - Ana Lima - •••.123 - BANCO X (0001)"));
+        assertEquals("compra no debito padaria central",
+            Categorizador.estabelecimento("Compra no débito - Padaria Central"));
+    }
+}
