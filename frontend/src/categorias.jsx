@@ -1,6 +1,6 @@
 import {
-  ArrowLeftRight, Bike, Bus, CarFront, CarTaxiFront, Clapperboard, CreditCard, Ellipsis, GraduationCap, HandCoins, HeartPulse, House,
-  PiggyBank, QrCode, ReceiptText, RefreshCw, Send, ShoppingBag, ShoppingCart, UtensilsCrossed, Wallet,
+  ArrowLeftRight, Bike, Bus, CarFront, CircleHelp, Clapperboard, CreditCard, Ellipsis, GraduationCap, HandCoins, HeartPulse, House, Layers,
+  PiggyBank, QrCode, ReceiptText, RefreshCw, Scale, Send, ShoppingBag, ShoppingCart, Smartphone, UtensilsCrossed, Wallet,
 } from 'lucide-react';
 
 // Ícone e matiz de cada categoria. A cor só ajuda a reconhecer: o nome sempre aparece junto.
@@ -9,8 +9,12 @@ const APARENCIA = {
   RESTAURANTES: [UtensilsCrossed, 40],
   TRANSPORTE: [Bus, 250],
   APPS_DE_COMIDA: [Bike, 20],
-  UBER: [CarFront, 265],
-  CORRIDAS_99: [CarTaxiFront, 95],
+  CORRIDAS: [CarFront, 265],
+  // Pedaços da fatura que não são categoria
+  PARCELA: [Layers, 40],
+  VARIAVEL: [Smartphone, 85],
+  SEM_DETALHE: [CircleHelp, 240],
+  AJUSTES: [Scale, 240],
   CASA: [House, 85],
   SAUDE: [HeartPulse, 15],
   EDUCACAO: [GraduationCap, 280],

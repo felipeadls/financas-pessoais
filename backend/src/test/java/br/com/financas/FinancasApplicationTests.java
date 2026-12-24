@@ -98,7 +98,7 @@ class FinancasApplicationTests {
         String resumo = pedir("GET", "/api/resumo", null, null).body();
         assertTrue(resumo.contains("\"mes\":\"2026-12\""), resumo);
         assertTrue(resumo.contains("\"gastos\":82.30"), resumo);
-        assertTrue(resumo.contains("{\"categoria\":\"UBER\",\"total\":20.00,"), resumo);
+        assertTrue(resumo.contains("{\"categoria\":\"CORRIDAS\",\"total\":20.00,"), resumo);
         assertTrue(resumo.contains("{\"categoria\":\"APPS_DE_COMIDA\",\"total\":62.30,"), resumo);
 
         String lista = pedir("GET", "/api/transacoes?mes=2026-12", null, null).body();
@@ -194,6 +194,8 @@ class FinancasApplicationTests {
         assertTrue(comProvisorio.contains("\"aberta\":true,\"total\":" + totalAberto.add(new BigDecimal("1107.60"))), comProvisorio);
         assertTrue(pedir("GET", "/api/faturas/2027-01", null, null).body().contains("\"provisorio\":true"));
         assertTrue(comProvisorio.contains("\"variaveis\":1012.34"), comProvisorio);
+        assertTrue(comProvisorio.contains("{\"grupo\":\"VARIAVEL\",\"categoria\":null,\"total\":1012.34}"), comProvisorio);
+        assertTrue(comProvisorio.contains("{\"grupo\":\"PARCELA\",\"categoria\":null,\"total\":370.00}"), comProvisorio);
 
         importacao.importar(List.of(cobranca(LocalDate.now().toString(), "-1012.34", "PADARIA NOVA SP", null, null, null)),
             Origem.PLUGGY);

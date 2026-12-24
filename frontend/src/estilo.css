@@ -20,6 +20,8 @@
   --parcelas: #e4572e;
   --compras: #4a37e6;
   --variaveis: #b07c00;
+  --comida: #c8321f;
+  --corridas: #3568d4;
   --pix: #0c97a3;
   --barra: #4a37e6;
   --l-fundo: .93;
@@ -46,6 +48,8 @@
     --parcelas: #ee6f45;
     --compras: #7f70f5;
     --variaveis: #c08a10;
+    --comida: #ff9b8a;
+    --corridas: #9dbcff;
     --pix: #1c9fa9;
     --barra: #7f70f5;
     --l-fundo: .36;
@@ -124,15 +128,11 @@ button:disabled { cursor: default; opacity: .45; }
 .coluna:hover .valor, .coluna:focus-visible .valor { opacity: 1; z-index: 1; }
 
 .alerta { display: block; width: 100%; margin-top: 1rem; padding: .9rem 1.1rem; border-radius: 14px; background: color-mix(in oklab, var(--parcelas) 16%, var(--papel)); text-align: left; }
-.alerta:hover { background: color-mix(in oklab, var(--parcelas) 24%, var(--papel)); }
 .quadros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin-top: 1rem; }
 .titulo-quadros { margin-top: 1.5rem; font-size: 1.15rem; }
 .titulo-quadros + .quadros { margin-top: .6rem; }
 .quadro { min-width: 0; display: grid; align-content: start; gap: .15rem; padding: .9rem 1rem; border-radius: 18px; background: color-mix(in oklab, var(--cor) 13%, var(--papel)); text-align: left; transition: background .15s, scale .1s; }
-.quadro:hover { background: color-mix(in oklab, var(--cor) 21%, var(--papel)); }
-.quadro:active { scale: .97; }
 .quadro-titulo { display: flex; align-items: center; gap: .4rem; font-weight: 600; color: color-mix(in oklab, var(--cor) 80%, var(--tinta)); }
-.quadro-titulo svg:last-child { margin-left: auto; opacity: .7; }
 .quadro-valor { font: 700 clamp(1.4rem, .7rem + 3.4vw, 1.75rem)/1.2 'Bricolage Grotesque Variable', system-ui, sans-serif; letter-spacing: -.02em; }
 .quadro-nota { font-size: .9rem; color: var(--tinta-2); }
 .pilha { display: grid; gap: 1.5rem; align-content: start; }
@@ -229,13 +229,12 @@ button:disabled { cursor: default; opacity: .45; }
 .alternar strong { display: block; }
 .alternar input { flex: none; width: 1.5rem; height: 1.5rem; accent-color: var(--acao); }
 
-.acompanhados { margin-top: 1.5rem; }
-.acompanhados h2 { font-size: 1.15rem; }
-.acompanhados .cabecalho .numero { font-size: 1.15rem; }
-.acompanhados .cartao { margin-top: .6rem; }
-.meses-do-app { padding: .3rem 1rem .6rem; }
-.meses-do-app button { display: grid; grid-template-columns: 1fr auto; gap: .2rem 1rem; width: 100%; min-height: 2.75rem; padding: .5rem 0; text-align: left; }
-.meses-do-app .trilho { grid-column: 1 / -1; }
+.categorias li.item { border-radius: 0; }
+.categorias li.item:hover { background: none; }
+.total-nota { color: var(--tinta-2); font-size: .9rem; }
+.rodape-total { justify-content: space-between; font-weight: 700; font-size: 1.1rem; border-top: 2px solid var(--tinta) !important; border-radius: 0; }
+.conferir { margin: 0 -1rem; }
+.conferir li + li { border-top: 1px solid var(--linha); }
 
 /* Lançar na hora */
 .lancar-botao { position: fixed; right: 1rem; bottom: calc(5.25rem + env(safe-area-inset-bottom)); z-index: 4; display: flex; align-items: center; gap: .35rem; min-height: 3.25rem; padding: 0 1.2rem 0 1rem; border-radius: 999px; background: var(--viva); color: #1c1740; font-weight: 700; box-shadow: 0 4px 16px rgb(15 10 45 / .28); }

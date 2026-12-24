@@ -61,8 +61,8 @@ public final class Categorizador {
     /** Gastos que a pessoa acompanha um a um. Uberlândia e Uberaba são cidades; Uber Eats era entrega de comida. */
     private static final Map<Categoria, Pattern> ACOMPANHADAS = new EnumMap<>(Map.of(
         Categoria.APPS_DE_COMIDA, Pattern.compile("ifood| ifd |99 ?food"),
-        Categoria.UBER, Pattern.compile(" uber(?!land|aba| ?eats)"),
-        Categoria.CORRIDAS_99, Pattern.compile("^ 99 $| 99 ?(app|pop|ride|taxi|moto|corrida|tecnologia|99)")));
+        Categoria.CORRIDAS, Pattern.compile(
+            " uber(?!land|aba| ?eats)|^ 99 $| 99 ?(app|pop|ride|taxi|moto|corrida|tecnologia|99)")));
 
     private Categorizador() {
     }

@@ -198,6 +198,6 @@ public class Transacao {
     }
 
     public Categoria getCategoria() {
-        return Categoria.valueOf(categoria);
+        return Categoria.ler(categoria);
     }
 }

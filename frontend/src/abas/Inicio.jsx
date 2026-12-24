@@ -1,12 +1,9 @@
-import { ArrowDownLeft, CircleHelp, CreditCard, Landmark, Layers, Send, ShoppingBag, Smartphone } from 'lucide-react';
-import { dataEHora, diaCurto, faltaIdentificar, nomeDoMes, proximoEnvio, reais, reaisCheios } from '../formato.js';
-import { IconeCategoria } from '../categorias.jsx';
-import Acompanhados from '../partes/Acompanhados.jsx';
+import { ArrowDownLeft, Bike, CarFront, Landmark, Layers, RefreshCw, Send, Smartphone } from 'lucide-react';
+import { dataEHora, diaCurto, nomeDoMes, proximoEnvio, reais, reaisCheios } from '../formato.js';
 import Grafico from '../partes/Grafico.jsx';
 import Meses from '../partes/Meses.jsx';
 import Numero from '../partes/Numero.jsx';
 import Quadro from '../partes/Quadro.jsx';
-import { Item } from '../partes/Lista.jsx';
 
 function comparar(resumo) {
   const anterior = resumo.historico.at(-2);
@@ -29,16 +26,19 @@ function prazos(resumo) {
 
 const somar = (transacoes) => transacoes.reduce((soma, t) => soma + t.valor, 0);
 
-export default function Inicio({ resumo, transacoes, categoriaDe, painel, aoEscolherMes, aoAbrir, aoIr, bancoEm, buscando }) {
-  const gastos = transacoes.filter((t) => categoriaDe[t.categoria].tipo === 'GASTO');
-  const naConta = -somar(gastos.filter((t) => t.conta === 'CONTA_CORRENTE'));
-  const noCartao = -somar(gastos.filter((t) => t.conta === 'CARTAO_CREDITO'));
-  const faturaPaga = somar(transacoes.filter((t) => t.conta === 'CARTAO_CREDITO' && t.categoria === 'PAGAMENTO_FATURA'));
-  const pendente = painel.faturas.find((f) => !f.aberta);
-  const semIdentificacao = transacoes.filter(faltaIdentificar).length;
-  const comparacao = comparar(resumo);
+export default function Inicio({ resumo, transacoes, categoriaDe, painel, aoEscolherMes, bancoEm, buscando }) {
   const emFatura = resumo.totalDaFatura !== null;
   const fatura = emFatura ? painel.faturas.find((f) => f.mes === resumo.mes) : null;
+  const naConta = -somar(transacoes.filter((t) => t.conta === 'CONTA_CORRENTE' && categoriaDe[t.categoria].tipo === 'GASTO'));
+  const faturaPaga = somar(transacoes.filter((t) => t.conta === 'CARTAO_CREDITO' && t.categoria === 'PAGAMENTO_FATURA'));
+  const pendente = painel.faturas.find((f) => !f.aberta);
+  const comparacao = comparar(resumo);
+  const acompanhado = (codigo) => resumo.acompanhados.find((a) => a.categoria === codigo);
+  const media = (codigo) => {
+    const valor = acompanhado(codigo)?.media;
+    return valor ? `Média de ${reaisCheios(valor)} por mês` : null;
+  };
+  const assinaturas = resumo.categorias.find((c) => c.categoria === 'ASSINATURAS')?.total ?? 0;
 
   return (
     <>
@@ -66,97 +66,24 @@ export default function Inicio({ resumo, transacoes, categoriaDe, painel, aoEsco
       )}
 
       {pendente?.falta >= 1 && (
-        <button className="alerta" onClick={() => aoIr('cartao')}>
-          <strong>Falta pagar {reais(pendente.falta)}</strong> da fatura de {nomeDoMes(pendente.mes)}. Ver fatura
-        </button>
+        <p className="alerta"><strong>Falta pagar <span className="numero">{reais(pendente.falta)}</span></strong> da fatura de {nomeDoMes(pendente.mes)}.</p>
       )}
 
-      {fatura && (
-        <>
-          <h2 className="titulo-quadros">O que forma esta fatura</h2>
-          <div className="quadros">
-            <Quadro cor="parcelas" Icone={Layers} titulo="Parcelas" valor={fatura.parcelas} aoAbrir={() => aoIr('cartao')} />
-            <Quadro cor="compras" Icone={ShoppingBag} titulo="Gastos gerais" valor={fatura.compras}
-              aoAbrir={() => aoIr('lancamentos', { onde: 'CARTAO_CREDITO', tipo: 'GASTO' })} />
-            <Quadro cor="variaveis" Icone={Smartphone} titulo="Compras variáveis" valor={fatura.variaveis}
-              nota="Pagas com Apple Pay" aoAbrir={() => aoIr('lancamentos', { variavel: true })} />
-            {fatura.pix >= 1 && (
-              <Quadro cor="pix" Icone={Send} titulo="Pix no crédito" valor={fatura.pix} aoAbrir={() => aoIr('cartao')} />
-            )}
-            {fatura.semDetalhe >= 1 && (
-              <Quadro cor="tinta-2" Icone={CircleHelp} titulo="Sem detalhe" valor={fatura.semDetalhe}
-                nota="O Nubank ainda não disse o que é" aoAbrir={() => aoIr('cartao')} />
-            )}
-            {fatura.semDetalhe <= -1 && (
-              <Quadro cor="tinta-2" Icone={CircleHelp} titulo="Correção" valor={fatura.semDetalhe}
-                nota="Um lançamento difere do banco" aoAbrir={() => aoIr('cartao')} />
-            )}
-            {Math.abs(fatura.ajustes) >= 1 && (
-              <Quadro cor="tinta-2" Icone={CircleHelp} titulo="Ajustes" valor={fatura.ajustes}
-                nota="Juros, adiantamentos e saldos" aoAbrir={() => aoIr('cartao')} />
-            )}
-          </div>
-          <Acompanhados lista={resumo.acompanhados} categoriaDe={categoriaDe} aoEscolherMes={aoEscolherMes} aoIr={aoIr} />
-          <h2 className="titulo-quadros">Na sua conta, no mesmo período</h2>
-        </>
-      )}
-      <div className={fatura ? 'quadros quadros-3' : 'quadros'}>
-        {!fatura && (
-          <Quadro cor="cartao" Icone={CreditCard} titulo="No cartão" valor={noCartao}
-            nota={faturaPaga > 0 ? `Pagou ${reaisCheios(faturaPaga)} de fatura` : null}
-            aoAbrir={() => aoIr('lancamentos', { onde: 'CARTAO_CREDITO', tipo: 'GASTO' })} />
-        )}
-        <Quadro cor="conta" Icone={Landmark} titulo={fatura ? 'Gastou' : 'Na conta'} valor={naConta}
-          nota={fatura && faturaPaga > 0 ? `Pagou ${reaisCheios(faturaPaga)} de fatura` : null}
-          aoAbrir={() => aoIr('lancamentos', { onde: 'CONTA_CORRENTE', tipo: 'GASTO' })} />
-        <Quadro cor="recebido" Icone={ArrowDownLeft} titulo="Recebeu" valor={resumo.entradas}
-          aoAbrir={() => aoIr('lancamentos', { tipo: 'ENTRADA' })} />
-        <Quadro cor="pix" Icone={Send} titulo="Pix enviado" valor={resumo.pixEnviado} nota="Não soma nos gastos"
-          aoAbrir={() => aoIr('lancamentos', { categoria: 'PIX' })} />
+      <h2 className="titulo-quadros">Principais gastos</h2>
+      <div className="quadros quadros-3">
+        <Quadro cor="comida" Icone={Bike} titulo="iFood e 99Food" valor={acompanhado('APPS_DE_COMIDA')?.total ?? 0} nota={media('APPS_DE_COMIDA')} />
+        <Quadro cor="corridas" Icone={CarFront} titulo="Uber e 99" valor={acompanhado('CORRIDAS')?.total ?? 0} nota={media('CORRIDAS')} />
+        <Quadro cor="conta" Icone={RefreshCw} titulo="Assinaturas" valor={assinaturas} />
+        {fatura && <Quadro cor="parcelas" Icone={Layers} titulo="Parcelas" valor={fatura.parcelas} />}
+        {fatura && <Quadro cor="variaveis" Icone={Smartphone} titulo="Compras variáveis" valor={fatura.variaveis} nota="Pagas com Apple Pay" />}
       </div>
 
-      {semIdentificacao > 0 && (
-        <button className="convite" onClick={() => aoIr('lancamentos', { identificar: true })}>
-          <span><strong>{semIdentificacao} {semIdentificacao === 1 ? 'lançamento' : 'lançamentos'}</strong> sem identificação {emFatura ? 'nesta fatura' : `em ${nomeDoMes(resumo.mes)}`}</span>
-          <span className="identificar">Identificar</span>
-        </button>
-      )}
-
-      <div className="duas-colunas">
-        {resumo.categorias.length > 0 && (
-          <section>
-            <div className="cabecalho">
-              <h2>Onde você mais gastou</h2>
-              <button className="link" onClick={() => aoIr('categorias')}>Ver todas</button>
-            </div>
-            <ul className="cartao">
-              {resumo.categorias.slice(0, 4).map(({ categoria, total }) => (
-                <li key={categoria}>
-                  <button className="item" onClick={() => aoIr('lancamentos', { categoria })}>
-                    <IconeCategoria codigo={categoria} />
-                    <span className="item-texto"><span className="item-titulo">{categoriaDe[categoria].nome}</span></span>
-                    <span className="numero">{reaisCheios(total)}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-        <section>
-          <div className="cabecalho">
-            <h2>Últimos lançamentos</h2>
-            <button className="link" onClick={() => aoIr('lancamentos')}>Ver todos</button>
-          </div>
-          {transacoes.length === 0
-            ? <p className="secundario">Nenhum lançamento neste período.</p>
-            : (
-              <ul className="cartao">
-                {transacoes.slice(0, 4).map((t) => (
-                  <Item key={t.id} transacao={t} categoria={categoriaDe[t.categoria]} aoAbrir={aoAbrir} />
-                ))}
-              </ul>
-            )}
-        </section>
+      <h2 className="titulo-quadros">Na sua conta</h2>
+      <div className="quadros quadros-3">
+        <Quadro cor="recebido" Icone={ArrowDownLeft} titulo="Recebeu" valor={resumo.entradas} />
+        <Quadro cor="pix" Icone={Send} titulo="Pix enviado" valor={resumo.pixEnviado} />
+        <Quadro cor="cartao" Icone={Landmark} titulo="Débito e boletos" valor={naConta}
+          nota={faturaPaga > 0 ? `Pagou ${reaisCheios(faturaPaga)} de fatura` : null} />
       </div>
     </>
   );

@@ -1,13 +1,15 @@
 import { LogOut, RefreshCw } from 'lucide-react';
 import { dataEHora, proximoEnvio } from '../formato.js';
+import Conferir from '../partes/Conferir.jsx';
 import Iphone from '../partes/Iphone.jsx';
 import Importar from '../partes/Importar.jsx';
 
-export default function Banco({ sincronizacao, buscando, aoBuscar, importando, aoEnviar, aoSair, aoFalhar }) {
+export default function Ajustes({ sincronizacao, buscando, aoBuscar, importando, aoEnviar, aoSair, aoFalhar, transacoes, categoriaDe, aoAbrir }) {
   return (
     <>
-      <header className="topo"><h1>Banco</h1></header>
+      <header className="topo"><h1>Ajustes</h1></header>
       <div className="blocos">
+        <Conferir transacoes={transacoes} categoriaDe={categoriaDe} aoAbrir={aoAbrir} />
         {sincronizacao?.configurada && (
           <section className="cartao bloco">
             <h2>Atualização automática</h2>
@@ -46,7 +48,7 @@ export default function Banco({ sincronizacao, buscando, aoBuscar, importando, a
             <li><strong>Pix:</strong> aparece com um total próprio, separado dos gastos.</li>
             <li><strong>Pagamento de fatura e fatura parcelada:</strong> aparecem no Cartão, mas as compras delas já foram contadas uma a uma.</li>
           </ul>
-          <p className="secundario">Se algo estiver no lugar errado, toque no lançamento e troque a categoria.</p>
+          <p className="secundario">Para trocar a categoria de um Pix, use Para conferir, no alto desta tela.</p>
         </section>
         <button className="link sair" onClick={aoSair}><LogOut size={18} aria-hidden="true" /> Sair</button>
       </div>

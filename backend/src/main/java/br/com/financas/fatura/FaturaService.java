@@ -8,6 +8,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Optional;
 import java.util.TreeMap;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import br.com.financas.categoria.Categoria;
+import br.com.financas.categoria.Categorizador;
 import br.com.financas.extrato.Conta;
 import br.com.financas.parcelamento.Parcelamentos;
 import br.com.financas.parcelamento.Parcelamentos.Cobranca;
@@ -43,7 +45,16 @@ public class FaturaService {
      */
     public record Resumo(String mes, LocalDate vencimento, boolean aberta, BigDecimal total, BigDecimal parcelas,
                          BigDecimal compras, BigDecimal pix, BigDecimal ajustes, BigDecimal pago, BigDecimal falta,
-                         BigDecimal previsto, BigDecimal semDetalhe, BigDecimal variaveis) {
+                         BigDecimal previsto, BigDecimal semDetalhe, BigDecimal variaveis,
+                         List<Parte> partes) {
+    }
+
+    /**
+     * Um pedaço da fatura. As partes, com ajustes e semDetalhe, somam o total.
+     *
+     * @param categoria só nas compras comuns, que se dividem por categoria; null nos outros grupos
+     */
+    public record Parte(Grupo grupo, Categoria categoria, BigDecimal total) {
     }
 
     public record Previsao(String mes, BigDecimal total) {
@@ -254,7 +265,7 @@ public class FaturaService {
         }
         resumos.set(0, new Resumo(aberta.mes(), aberta.vencimento(), true, aberta.total().add(semDetalhe), aberta.parcelas(),
             aberta.compras(), aberta.pix(), aberta.ajustes(), adiantado, aberta.falta(), aberta.previsto(), semDetalhe,
-            aberta.variaveis()));
+            aberta.variaveis(), aberta.partes()));
     }
 
     private static boolean jaEstaNoLimite(Transacao t, Cartao c) {
@@ -268,9 +279,16 @@ public class FaturaService {
     private static Resumo resumir(Periodo periodo, List<Transacao> tudo, BigDecimal previsto) {
         BigDecimal pago = periodo.pagoNoBanco() != null ? periodo.pagoNoBanco() : tudo.stream().filter(t -> ehPagamento(t) && periodo.paga().test(t))
             .map(Transacao::getValor).reduce(BigDecimal.ZERO, BigDecimal::add);
-        Map<Grupo, BigDecimal> somas = semPagamentos(tudo).stream().filter(periodo.contem())
-            .collect(Collectors.groupingBy(FaturaService::grupo,
-                Collectors.reducing(BigDecimal.ZERO, t -> t.getValor().negate(), BigDecimal::add)));
+        List<Parte> partes = new ArrayList<>();
+        semPagamentos(tudo).stream().filter(periodo.contem())
+            .collect(Collectors.groupingBy(FaturaService::grupo, Collectors.groupingBy(
+                t -> grupo(t) == Grupo.COMPRA ? Optional.of(t.getCategoria()) : Optional.<Categoria>empty(),
+                Collectors.reducing(BigDecimal.ZERO, t -> t.getValor().negate(), BigDecimal::add))))
+            .forEach((grupo, porCategoria) -> porCategoria.forEach(
+                (categoria, valor) -> partes.add(new Parte(grupo, categoria.orElse(null), valor))));
+        partes.sort(Comparator.comparing(Parte::total).reversed());
+        Map<Grupo, BigDecimal> somas = partes.stream()
+            .collect(Collectors.groupingBy(Parte::grupo, Collectors.reducing(BigDecimal.ZERO, Parte::total, BigDecimal::add)));
         BigDecimal parcelas = somas.getOrDefault(Grupo.PARCELA, BigDecimal.ZERO);
         BigDecimal compras = somas.getOrDefault(Grupo.COMPRA, BigDecimal.ZERO);
         BigDecimal pix = somas.getOrDefault(Grupo.PIX, BigDecimal.ZERO);
@@ -280,7 +298,7 @@ public class FaturaService {
         return new Resumo(periodo.mes(), periodo.vencimento(), periodo.aberta(), total, parcelas, compras, pix,
             total.subtract(soma), pago,
             periodo.totalDoBanco() == null ? BigDecimal.ZERO : total.subtract(pago).max(BigDecimal.ZERO), previsto,
-            BigDecimal.ZERO, variaveis);
+            BigDecimal.ZERO, variaveis, partes);
     }
 
     private static Grupo grupo(Transacao t) {
@@ -293,6 +311,9 @@ public class FaturaService {
         if (Parcelamentos.ehParcela(t.getTotalParcelas(), t.getDescricao())) {
             return Grupo.PARCELA;
         }
-        return t.isVariavel() ? Grupo.VARIAVEL : Grupo.COMPRA;
+        // Comida, corridas e assinaturas têm total próprio, seja qual for a forma de pagar
+        boolean temTotalProprio = Categorizador.acompanhadas().contains(t.getCategoria())
+            || t.getCategoria() == Categoria.ASSINATURAS;
+        return t.isVariavel() && !temTotalProprio ? Grupo.VARIAVEL : Grupo.COMPRA;
     }
 }

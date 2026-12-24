@@ -7,11 +7,10 @@ import static br.com.financas.categoria.Categoria.Tipo.TRANSFERENCIA;
 
 public enum Categoria {
     MERCADO("Mercado", GASTO),
-    RESTAURANTES("Restaurantes e delivery", GASTO),
+    RESTAURANTES("Restaurantes", GASTO),
     TRANSPORTE("Transporte", GASTO),
     APPS_DE_COMIDA("iFood e 99Food", GASTO),
-    UBER("Uber", GASTO),
-    CORRIDAS_99("99 corridas", GASTO),
+    CORRIDAS("Uber e 99", GASTO),
     CASA("Casa e contas", GASTO),
     SAUDE("Saúde", GASTO),
     EDUCACAO("Educação", GASTO),
@@ -47,6 +46,14 @@ public enum Categoria {
     Categoria(String nome, Tipo tipo) {
         this.nome = nome;
         this.tipo = tipo;
+    }
+
+    /** Lê o que está gravado, inclusive de quando Uber e 99 eram categorias separadas. */
+    public static Categoria ler(String gravada) {
+        return switch (gravada) {
+            case "UBER", "CORRIDAS_99" -> CORRIDAS;
+            default -> valueOf(gravada);
+        };
     }
 
     public String nome() {

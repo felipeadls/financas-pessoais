@@ -29,7 +29,7 @@ class CategorizadorTest {
     void reconheceEstabelecimentos() {
         assertEquals(Categoria.APPS_DE_COMIDA, cartao("Ifd*Pizzaria do Zé", "-60"));
         assertEquals(Categoria.RESTAURANTES, cartao("Uber *Eats", "-40"));
-        assertEquals(Categoria.UBER, cartao("Uber *Trip", "-18"));
+        assertEquals(Categoria.CORRIDAS, cartao("Uber *Trip", "-18"));
         assertEquals(Categoria.COMPRAS, cartao("Mercadolivre*3Produtos", "-90"));
         assertEquals(Categoria.MERCADO, conta("Compra no débito - Supermercado São José", "-200"));
         assertEquals(Categoria.SAUDE, cartao("Farmácia Popular", "-30"));
@@ -44,11 +44,18 @@ class CategorizadorTest {
         assertEquals(Categoria.APPS_DE_COMIDA, cartao("Estorno de \"Ifood\"", "50"));
         assertEquals(Categoria.APPS_DE_COMIDA, cartao("99Food *Lanches", "-30"));
         assertEquals(Categoria.APPS_DE_COMIDA, cartao("Dl*99 Food", "-30"));
-        assertEquals(Categoria.UBER, cartao("Dl*UberRides", "-15"));
-        assertEquals(Categoria.CORRIDAS_99, cartao("99app *99app", "-15"));
-        assertEquals(Categoria.CORRIDAS_99, cartao("99* Pop", "-15"));
+        assertEquals(Categoria.CORRIDAS, cartao("Dl*UberRides", "-15"));
+        assertEquals(Categoria.CORRIDAS, cartao("99app *99app", "-15"));
+        assertEquals(Categoria.CORRIDAS, cartao("99* Pop", "-15"));
         assertEquals(Categoria.OUTROS, cartao("Bazar 1 99", "-15"));
         assertEquals(Categoria.MERCADO, cartao("Mercado Uberlandia", "-15"));
+    }
+
+    @Test
+    void leCategoriasGravadasAntesDeUberE99FicaremJuntos() {
+        assertEquals(Categoria.CORRIDAS, Categoria.ler("UBER"));
+        assertEquals(Categoria.CORRIDAS, Categoria.ler("CORRIDAS_99"));
+        assertEquals(Categoria.MERCADO, Categoria.ler("MERCADO"));
     }
 
     @Test
