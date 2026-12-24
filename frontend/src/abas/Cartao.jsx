@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react';
 import { dataEHora, diaCurto, mesComAno, nomeDoMes, reais, reaisCheios } from '../formato.js';
 import Meses from '../partes/Meses.jsx';
 import Numero from '../partes/Numero.jsx';
@@ -8,7 +9,6 @@ const ICONES = { PIX: 'PIX_CREDITO' };
 const NOTAS = { VARIAVEL: 'Pagas com Apple Pay', PARCELA: 'Toque para ver quais são' };
 // O que a pessoa pediu para acompanhar aparece mesmo zerado
 const SEMPRE = ['APPS_DE_COMIDA', 'CORRIDAS', 'ASSINATURAS'];
-const MESES_PREVISTOS = 6;
 
 function dividir(fatura, categoriaDe, aoVerParcelas) {
   const linhas = fatura.partes.map(({ grupo, categoria, total }) => (categoria
@@ -76,9 +76,16 @@ export default function Cartao({ painel, resumo, cartoes, categoriaDe, aoEscolhe
         {painel.proximas.length > 0 && (
           <section>
             <h2>Parcelas das próximas faturas</h2>
+            <p className="secundario">Toque em um mês para ver quais entram nele.</p>
             <ul className="cartao valores">
-              {painel.proximas.slice(0, MESES_PREVISTOS).map((p) => (
-                <li key={p.mes}><span>{mesComAno(p.mes)}</span><strong className="numero">{reaisCheios(p.total)}</strong></li>
+              {painel.proximas.map((p) => (
+                <li key={p.mes}>
+                  <button onClick={() => aoVerParcelas(p.mes, p.parcelas)}>
+                    <span>{mesComAno(p.mes)}</span>
+                    <strong className="numero">{reaisCheios(p.total)}</strong>
+                    <ChevronRight size={20} className="linha-seta" aria-hidden="true" />
+                  </button>
+                </li>
               ))}
               <li><span>Falta pagar em parcelas</span><strong className="numero">{reaisCheios(painel.restante)}</strong></li>
             </ul>

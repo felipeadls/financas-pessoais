@@ -51,7 +51,7 @@ export default function Painel({ categorias, aoSair, aoExpirar }) {
   const [cartoes, setCartoes] = useState([]);
   const [painel, setPainel] = useState(null); // faturas do cartão
   const [oculto, setOculto] = useState(lerOculto);
-  const [parcelasDe, setParcelasDe] = useState(null); // mês da fatura
+  const [parcelasDe, setParcelasDe] = useState(null); // { mes, previstas? }
   const [lancando, setLancando] = useState(false);
   const [aberto, setAberto] = useState(null);
   const [aviso, setAviso] = useState(null); // { linhas, erro? }
@@ -203,7 +203,7 @@ export default function Painel({ categorias, aoSair, aoExpirar }) {
     );
   }
 
-  const comuns = { painel, resumo, transacoes, categoriaDe, aoEscolherMes: carregar, aoAbrir: setAberto, aoVerParcelas: setParcelasDe };
+  const comuns = { painel, resumo, transacoes, categoriaDe, aoEscolherMes: carregar, aoAbrir: setAberto, aoVerParcelas: (mes, previstas) => setParcelasDe({ mes, previstas }) };
 
   return (
     <div className="app" data-oculto={oculto ? '' : undefined}>
@@ -229,7 +229,7 @@ export default function Painel({ categorias, aoSair, aoExpirar }) {
       </main>
 
       <button className="lancar-botao" onClick={() => setLancando(true)}><Plus size={22} aria-hidden="true" /> Lançar</button>
-      {parcelasDe && <Parcelas mes={parcelasDe} aoFalhar={tratar} aoFechar={() => setParcelasDe(null)} />}
+      {parcelasDe && <Parcelas {...parcelasDe} aoFalhar={tratar} aoFechar={() => setParcelasDe(null)} />}
       {lancando && (
         <Lancar aoLancar={async () => { await carregar(); setAviso({ linhas: ['Gasto lançado.'] }); }} aoFechar={() => setLancando(false)} />
       )}

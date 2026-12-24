@@ -57,7 +57,11 @@ public class FaturaService {
     public record Parte(Grupo grupo, Categoria categoria, BigDecimal total) {
     }
 
-    public record Previsao(String mes, BigDecimal total) {
+    public record ParcelaPrevista(String nome, int parcela, int totalParcelas, BigDecimal valor) {
+    }
+
+    /** parcelas: da maior para a menor; somam o total. */
+    public record Previsao(String mes, BigDecimal total, List<ParcelaPrevista> parcelas) {
     }
 
     /** faturas: da mais nova para a mais antiga. proximas: só o que as parcelas já comprometem. */
@@ -108,8 +112,8 @@ public class FaturaService {
         YearMonth atual = fechadas.isEmpty()
             ? YearMonth.from(hoje)
             : YearMonth.from(fechadas.getFirst().getVencimento()).plusMonths(1);
-        Map<YearMonth, BigDecimal> porFatura = distribuir(parceladas, fechamento, atual);
-        BigDecimal previsto = porFatura.getOrDefault(atual, BigDecimal.ZERO);
+        Map<YearMonth, List<ParcelaPrevista>> porFatura = distribuir(parceladas, fechamento, atual);
+        BigDecimal previsto = somarParcelas(porFatura.getOrDefault(atual, List.of()));
 
         List<Resumo> resumos = periodos(doCartao, fechadas).stream()
             .map(p -> resumir(p, tudo, p.aberta() ? previsto : BigDecimal.ZERO))
@@ -120,7 +124,9 @@ public class FaturaService {
         return new Painel(resumos, parceladas,
             parceladas.stream().map(Compra::restante).reduce(BigDecimal.ZERO, BigDecimal::add),
             porFatura.entrySet().stream().filter(e -> e.getKey().isAfter(atual))
-                .map(e -> new Previsao(e.getKey().toString(), e.getValue())).toList());
+                .map(e -> new Previsao(e.getKey().toString(), somarParcelas(e.getValue()),
+                    e.getValue().stream().sorted(Comparator.comparing(ParcelaPrevista::valor).reversed()).toList()))
+                .toList());
     }
 
     @Transactional(readOnly = true)
@@ -224,8 +230,12 @@ public class FaturaService {
             .orElse(fechada.getVencimento().minusDays(10));
     }
 
-    private static Map<YearMonth, BigDecimal> distribuir(List<Compra> parceladas, LocalDate fechamento, YearMonth atual) {
-        Map<YearMonth, BigDecimal> porFatura = new TreeMap<>();
+    private static BigDecimal somarParcelas(List<ParcelaPrevista> parcelas) {
+        return parcelas.stream().map(ParcelaPrevista::valor).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private static Map<YearMonth, List<ParcelaPrevista>> distribuir(List<Compra> parceladas, LocalDate fechamento, YearMonth atual) {
+        Map<YearMonth, List<ParcelaPrevista>> porFatura = new TreeMap<>();
         for (Compra compra : parceladas) {
             for (int i = 1; i <= compra.faltam(); i++) {
                 LocalDate data = compra.ultima().plusMonths(i);
@@ -233,7 +243,8 @@ public class FaturaService {
                 while (data.isAfter(fechamento.plusMonths(adiante))) {
                     adiante++;
                 }
-                porFatura.merge(atual.plusMonths(adiante), compra.valor(), BigDecimal::add);
+                porFatura.computeIfAbsent(atual.plusMonths(adiante), m -> new ArrayList<>())
+                    .add(new ParcelaPrevista(compra.nome(), compra.parcela() + i, compra.total(), compra.valor()));
             }
         }
         return porFatura;

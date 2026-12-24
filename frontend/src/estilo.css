@@ -231,6 +231,9 @@ button:disabled { cursor: default; opacity: .45; }
 
 .categorias .item { border-radius: 0; }
 .categorias div.item:hover, .categorias li.item:hover { background: none; }
+.valores button { display: flex; align-items: center; gap: .5rem; width: calc(100% + 2rem); min-height: 3rem; margin: -.8rem -1rem; padding: .8rem 1rem; text-align: left; }
+.valores button span { flex: 1; }
+.valores button:hover { background: var(--fundo); }
 .linha-seta { flex: none; color: var(--tinta-2); }
 button.quadro:hover { background: color-mix(in oklab, var(--cor) 21%, var(--papel)); }
 .quadro-seta { margin-left: auto; opacity: .7; }
