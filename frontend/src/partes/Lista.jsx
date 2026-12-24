@@ -24,6 +24,7 @@ export function Item({ transacao, categoria, aoAbrir, naFatura = false }) {
             {transacao.valor > 0 ? '+' : ''}{reais(transacao.valor)}
           </span>
           {fora && !naFatura && <span className="item-detalhe">não conta</span>}
+          {transacao.provisorio && <span className="item-detalhe">aguardando banco</span>}
           {faltaIdentificar(transacao) && <span className="identificar">Identificar</span>}
         </span>
       </button>

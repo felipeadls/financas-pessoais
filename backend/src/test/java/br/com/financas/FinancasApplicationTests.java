@@ -178,6 +178,38 @@ class FinancasApplicationTests {
         assertTrue(deJaneiro.contains("Notebook 10/10") && !deJaneiro.contains("Notebook 9/10"), deJaneiro);
         assertTrue(pedir("GET", "/api/transacoes?mes=2026-12", null, null).body().contains("Notebook 9/10"));
 
+        // Apple Pay: entra na hora, soma na fatura e dá lugar à versão do banco sem contar em dobro
+        String compraNoIphone = "{\"chave\":\"%s\",\"valor\":\"R$ 1.012,34\",\"loja\":\"Padaria Nova\"}";
+        assertEquals(401, pedir("POST", "/api/celular/compras", JSON, compraNoIphone.formatted("x")).statusCode());
+        String chave = pedir("POST", "/api/celular/chave", null, null).body().replaceFirst("\\{\"chave\":\"([^\"]+)\"}", "$1");
+        assertEquals(401, pedir("POST", "/api/celular/compras", JSON, compraNoIphone.formatted("errada")).statusCode());
+        var semLogin = HttpClient.newHttpClient().send(HttpRequest.newBuilder(
+            URI.create("http://127.0.0.1:" + porta + "/api/celular/compras")).header("Content-Type", JSON)
+            .POST(BodyPublishers.ofString(compraNoIphone.formatted(chave))).build(), BodyHandlers.ofString());
+        assertEquals("{\"mensagem\":\"Lançado: R$ 1012,34 em Padaria Nova\"}", semLogin.body());
+        pedir("POST", "/api/celular/compras", JSON, compraNoIphone.formatted(chave)); // disparo repetido
+        String comProvisorio = pedir("GET", "/api/faturas", null, null).body();
+        assertTrue(comProvisorio.contains("\"aberta\":true,\"total\":" + totalAberto.add(new BigDecimal("1107.60"))), comProvisorio);
+        assertTrue(pedir("GET", "/api/faturas/2027-01", null, null).body().contains("\"provisorio\":true"));
+
+        importacao.importar(List.of(cobranca(LocalDate.now().toString(), "-1012.34", "PADARIA NOVA SP", null, null, null)),
+            Origem.PLUGGY);
+        String confirmado = pedir("GET", "/api/faturas/2027-01", null, null).body();
+        assertTrue(confirmado.contains("PADARIA NOVA SP") && !confirmado.contains("\"provisorio\":true"), confirmado);
+
+        assertEquals(400, pedir("POST", "/api/celular/lancamentos", JSON,
+            "{\"valor\":\"US$ 3\",\"nome\":\"Café\",\"meio\":\"CARTAO\"}").statusCode());
+        assertEquals(204, pedir("POST", "/api/celular/lancamentos", JSON,
+            "{\"valor\":\"7,50\",\"nome\":\"Café\",\"meio\":\"CARTAO\"}").statusCode());
+        String comCafe = pedir("GET", "/api/faturas/2027-01", null, null).body();
+        String idDoCafe = comCafe.replaceFirst("(?s).*\"id\":(\\d+),[^{}]*Café.*", "$1");
+        assertEquals(204, pedir("DELETE", "/api/celular/lancamentos/" + idDoCafe, null, null).statusCode());
+        assertEquals(404, pedir("DELETE", "/api/celular/lancamentos/" + id, null, null).statusCode());
+        assertFalse(pedir("GET", "/api/faturas/2027-01", null, null).body().contains("Café"));
+
+        assertEquals(204, pedir("DELETE", "/api/celular/chave", null, null).statusCode());
+        assertEquals(401, pedir("POST", "/api/celular/compras", JSON, compraNoIphone.formatted(chave)).statusCode());
+
         assertEquals(204, pedir("POST", "/api/logout", null, null).statusCode());
         assertEquals(401, pedir("GET", "/api/resumo", null, null).statusCode());
 

@@ -1,8 +1,9 @@
 import { LogOut, RefreshCw } from 'lucide-react';
 import { dataEHora, proximoEnvio } from '../formato.js';
+import Iphone from '../partes/Iphone.jsx';
 import Importar from '../partes/Importar.jsx';
 
-export default function Banco({ sincronizacao, buscando, aoBuscar, importando, aoEnviar, aoSair }) {
+export default function Banco({ sincronizacao, buscando, aoBuscar, importando, aoEnviar, aoSair, aoFalhar }) {
   return (
     <>
       <header className="topo"><h1>Banco</h1></header>
@@ -29,6 +30,7 @@ export default function Banco({ sincronizacao, buscando, aoBuscar, importando, a
             </button>
           </section>
         )}
+        <Iphone aoFalhar={aoFalhar} />
         <section className="cartao bloco">
           <h2>Importar um arquivo</h2>
           <p className="secundario">

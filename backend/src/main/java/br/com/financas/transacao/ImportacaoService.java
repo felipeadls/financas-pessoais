@@ -4,8 +4,10 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
@@ -33,6 +35,10 @@ public class ImportacaoService {
 
     private static final Set<Categoria> REVISAVEIS = Set.of(Categoria.OUTROS, Categoria.PIX, Categoria.COMPRAS);
 
+    // Do pagamento até o banco enviar podem passar alguns dias, e a data oficial pode ser a do processamento
+    private static final int DIAS_ANTES = 1;
+    private static final int DIAS_DEPOIS = 7;
+
     private final TransacaoRepository transacoes;
     private final RegraRepository regras;
 
@@ -59,6 +65,8 @@ public class ImportacaoService {
             deixadas = retirarPendentesSubstituidos(lancamentos, Set.copyOf(chaves));
         }
 
+        List<Transacao> provisorias = new ArrayList<>(transacoes.findByOrigem(Origem.CELULAR.name()));
+        List<Transacao> confirmadas = new ArrayList<>();
         List<Transacao> novas = new ArrayList<>();
         for (int i = 0; i < lancamentos.size(); i++) {
             if (existentes.contains(chaves.get(i))) {
@@ -73,18 +81,51 @@ public class ImportacaoService {
             Categoria aprendida = aprendidas.get(Categorizador.estabelecimento(lancamento.descricao()));
             Deque<Transacao> retiradas = deixadas.get(lancamento.conta() + "|" + lancamento.valor());
             Transacao anterior = retiradas == null ? null : retiradas.poll(); // null quando já foram todas usadas
+            boolean herdaCategoria = anterior != null;
+            if (anterior == null) {
+                anterior = provisorias.stream().filter(p -> confirma(lancamento, p))
+                    .min(Comparator.comparing(p -> Math.abs(ChronoUnit.DAYS.between(p.getData(), lancamento.data()))))
+                    .orElse(null);
+                if (anterior != null) {
+                    provisorias.remove(anterior);
+                    confirmadas.add(anterior);
+                    herdaCategoria = anterior.getCategoria() != sugestaoInicial(anterior);
+                }
+            }
             Categoria categoria = aprendida != null ? aprendida
-                : anterior != null ? anterior.getCategoria() : Categorizador.sugerir(lancamento);
+                : herdaCategoria ? anterior.getCategoria() : Categorizador.sugerir(lancamento);
             Transacao nova = new Transacao(chaves.get(i), lancamento, categoria, origem);
             if (anterior != null) {
                 nova.identificar(anterior.getAnotacao(), anterior.getPessoa(), anterior.getFonte());
             }
             novas.add(nova);
         }
+        transacoes.deleteAll(confirmadas);
         transacoes.saveAll(novas);
 
         LocalDate ultima = lancamentos.stream().map(Lancamento::data).max(LocalDate::compareTo).orElseThrow();
         return new Resultado(novas.size(), lancamentos.size() - novas.size(), YearMonth.from(ultima).toString());
+    }
+
+    /** O lançamento do banco é a versão oficial deste provisório? Compra parcelada chega só com a primeira parcela. */
+    static boolean confirma(Lancamento oficial, Transacao provisorio) {
+        long dias = ChronoUnit.DAYS.between(provisorio.getData(), oficial.data());
+        if (oficial.conta() != provisorio.getConta() || dias < -DIAS_ANTES || dias > DIAS_DEPOIS) {
+            return false;
+        }
+        if (oficial.valor().compareTo(provisorio.getValor()) == 0) {
+            return true;
+        }
+        if (oficial.totalParcelas() == null || oficial.totalParcelas() < 2 || !Integer.valueOf(1).equals(oficial.parcela())) {
+            return false;
+        }
+        BigDecimal parcelas = BigDecimal.valueOf(oficial.totalParcelas());
+        BigDecimal diferenca = oficial.valor().multiply(parcelas).subtract(provisorio.getValor()).abs();
+        return diferenca.compareTo(parcelas.movePointLeft(2)) <= 0; // um centavo de arredondamento por parcela
+    }
+
+    private static Categoria sugestaoInicial(Transacao t) {
+        return Categorizador.sugerir(new Lancamento(t.getConta(), t.getData(), t.getValor(), t.getDescricao(), null));
     }
 
     /**
@@ -142,7 +183,7 @@ public class ImportacaoService {
         Set<String> doLote = Set.copyOf(chaves);
         Map<String, Integer> contagem = new HashMap<>();
         transacoes.findByDataBetweenOrderByDataDescIdDesc(inicio, fim).stream()
-            .filter(t -> t.getOrigem() != origem && !doLote.contains(t.getChave()))
+            .filter(t -> t.getOrigem() != origem && !t.isProvisorio() && !doLote.contains(t.getChave()))
             .forEach(t -> contagem.merge(semelhanca(t.getConta(), t.getData(), t.getValor()), 1, Integer::sum));
         return contagem;
     }

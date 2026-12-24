@@ -11,6 +11,7 @@ import java.util.NoSuchElementException;
 import java.util.TreeMap;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -243,11 +244,24 @@ public class FaturaService {
         if (conhecidos.size() == 1 && conhecidos.getFirst().getUsado() != null
             && conhecidos.getFirst().getParcelasFuturas() != null) {
             Cartao c = conhecidos.getFirst();
-            semDetalhe = c.getUsado().subtract(c.getParcelasFuturas()).subtract(fechada.falta())
-                .subtract(aberta.total()).add(adiantado).max(BigDecimal.ZERO);
+            List<Transacao> provisorias = tudo.stream().filter(Transacao::isProvisorio).toList();
+            // O que foi lançado depois do último envio do banco ainda não está no limite que ele informou
+            BigDecimal depoisDoEnvio = somar(provisorias.stream().filter(t -> !jaEstaNoLimite(t, c)));
+            BigDecimal antesDoEnvio = somar(provisorias.stream().filter(t -> jaEstaNoLimite(t, c)));
+            // Só fica negativo se um provisório foi cancelado ou veio com outro valor: quem manda é o banco
+            semDetalhe = c.getUsado().subtract(c.getParcelasFuturas()).subtract(fechada.falta()).add(adiantado)
+                .subtract(aberta.total().subtract(depoisDoEnvio)).max(antesDoEnvio.negate());
         }
         resumos.set(0, new Resumo(aberta.mes(), aberta.vencimento(), true, aberta.total().add(semDetalhe), aberta.parcelas(),
             aberta.compras(), aberta.pix(), aberta.ajustes(), adiantado, aberta.falta(), aberta.previsto(), semDetalhe));
+    }
+
+    private static boolean jaEstaNoLimite(Transacao t, Cartao c) {
+        return t.getCriadoEm() != null && c.getAtualizadoEm() != null && t.getCriadoEm().isBefore(c.getAtualizadoEm());
+    }
+
+    private static BigDecimal somar(Stream<Transacao> saidas) {
+        return saidas.map(t -> t.getValor().negate()).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     private static Resumo resumir(Periodo periodo, List<Transacao> tudo, BigDecimal previsto) {

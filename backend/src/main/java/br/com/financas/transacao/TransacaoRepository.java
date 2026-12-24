@@ -20,6 +20,8 @@ public interface TransacaoRepository extends JpaRepository<Transacao, Long> {
 
     List<Transacao> findByPendenteTrue();
 
+    List<Transacao> findByOrigem(String origem);
+
     long countByEstabelecimento(String estabelecimento);
 
     Optional<Transacao> findFirstByOrderByDataAsc();

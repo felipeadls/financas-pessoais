@@ -84,6 +84,10 @@ export default function Inicio({ resumo, transacoes, categoriaDe, painel, aoEsco
               <Quadro cor="tinta-2" Icone={CircleHelp} titulo="Sem detalhe" valor={fatura.semDetalhe}
                 nota="O Nubank ainda não disse o que é" aoAbrir={() => aoIr('cartao')} />
             )}
+            {fatura.semDetalhe <= -1 && (
+              <Quadro cor="tinta-2" Icone={CircleHelp} titulo="Correção" valor={fatura.semDetalhe}
+                nota="Um lançamento difere do banco" aoAbrir={() => aoIr('cartao')} />
+            )}
             {Math.abs(fatura.ajustes) >= 1 && (
               <Quadro cor="tinta-2" Icone={CircleHelp} titulo="Ajustes" valor={fatura.ajustes}
                 nota="Juros, adiantamentos e saldos" aoAbrir={() => aoIr('cartao')} />

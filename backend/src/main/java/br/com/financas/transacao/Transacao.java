@@ -1,6 +1,7 @@
 package br.com.financas.transacao;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 
 import br.com.financas.categoria.Categoria;
@@ -74,6 +75,9 @@ public class Transacao {
     @Column(length = 120)
     private String fonte;
 
+    /** Quando entrou no app; null nas linhas anteriores a este campo. */
+    private Instant criadoEm;
+
     protected Transacao() {
     }
 
@@ -87,6 +91,7 @@ public class Transacao {
         this.conta = lancamento.conta().name();
         this.categoria = categoria.name();
         this.origem = origem.name();
+        this.criadoEm = Instant.now();
         atualizar(lancamento);
     }
 
@@ -119,6 +124,14 @@ public class Transacao {
 
     public String getFonte() {
         return fonte;
+    }
+
+    public boolean isProvisorio() {
+        return getOrigem() == Origem.CELULAR;
+    }
+
+    public Instant getCriadoEm() {
+        return criadoEm;
     }
 
     public boolean isPendente() {

@@ -53,6 +53,21 @@ export const identificar = (id, dados) =>
 
 export const buscarSugestoes = () => chamar('/sugestoes');
 
+export const lancar = (dados) =>
+  chamar('/celular/lancamentos', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(dados),
+  });
+
+export const removerLancamento = (id) => chamar(`/celular/lancamentos/${id}`, { method: 'DELETE' });
+
+export const buscarIphone = () => chamar('/celular/chave');
+
+export const criarChaveDoIphone = () => chamar('/celular/chave', { method: 'POST' });
+
+export const desligarIphone = () => chamar('/celular/chave', { method: 'DELETE' });
+
 export const aplicarAosIguais = (id) => chamar(`/transacoes/${id}/aplicar-aos-iguais`, { method: 'POST' });
 
 export const buscarSincronizacao = () => chamar('/sincronizacao');

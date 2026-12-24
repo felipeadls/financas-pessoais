@@ -26,12 +26,12 @@ public class TransacaoService {
 
     public record Item(Long id, LocalDate data, BigDecimal valor, String descricao, Conta conta, Categoria categoria,
                        boolean pendente, Integer parcela, Integer totalParcelas,
-                       String anotacao, String pessoa, String fonte) {
+                       String anotacao, String pessoa, String fonte, boolean provisorio) {
 
         public static Item de(Transacao t) {
             return new Item(t.getId(), t.getData(), t.getValor(), t.getDescricao(), t.getConta(), t.getCategoria(),
                 t.isPendente(), t.getParcela(), t.getTotalParcelas(),
-                t.getAnotacao(), t.getPessoa(), t.getFonte());
+                t.getAnotacao(), t.getPessoa(), t.getFonte(), t.isProvisorio());
         }
     }
 

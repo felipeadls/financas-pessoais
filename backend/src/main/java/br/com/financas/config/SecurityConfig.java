@@ -22,7 +22,8 @@ public class SecurityConfig {
     SecurityFilterChain seguranca(HttpSecurity http, UsuarioService usuarios) throws Exception {
         http
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers("/api/login", "/api/cadastro", "/api/agendamento/sincronizar").permitAll()
+                .requestMatchers("/api/login", "/api/cadastro", "/api/agendamento/sincronizar",
+                    "/api/celular/compras").permitAll() // esta confere a chave do iPhone
                 .requestMatchers("/api/**").authenticated()
                 .anyRequest().permitAll()) // só a tela (HTML, CSS e JS); os dados ficam em /api
             .formLogin(form -> form

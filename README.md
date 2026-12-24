@@ -2,6 +2,10 @@
 
 Importa o extrato da conta e a fatura do cartão (OFX ou CSV), separa os gastos por categoria e mostra para onde foi o dinheiro de cada mês.
 
+## Lançamentos na hora
+
+O banco só envia as compras uma vez por dia. Para não esperar, há dois caminhos: o botão **Lançar** e a automação da Carteira do iPhone, configurada na aba **Banco**. Ela chama `POST /api/celular/compras` com uma chave que só permite acrescentar compras; o app guarda apenas o resumo dela. Quando o banco envia a compra (mesma conta, mesmo valor, até 7 dias depois), a versão oficial substitui a provisória.
+
 ## Rodar
 
 Precisa do Java 21 ou mais novo. A tela já vem compilada, então o Node só é necessário para alterá-la.

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChartNoAxesColumn, CreditCard, Eye, EyeOff, House, Landmark, List, X } from 'lucide-react';
+import { ChartNoAxesColumn, CreditCard, Eye, EyeOff, House, Landmark, List, Plus, X } from 'lucide-react';
 import {
   buscarCartoes, buscarFaturas, buscarResumo, buscarSincronizacao, buscarTransacoes, importar, NaoAutenticado, sincronizar,
 } from './api.js';
@@ -9,6 +9,7 @@ import Lancamentos from './abas/Lancamentos.jsx';
 import Cartao from './abas/Cartao.jsx';
 import Categorias from './abas/Categorias.jsx';
 import Banco from './abas/Banco.jsx';
+import Lancar from './partes/Lancar.jsx';
 import Detalhe from './partes/Detalhe.jsx';
 import Importar from './partes/Importar.jsx';
 
@@ -52,6 +53,7 @@ export default function Painel({ categorias, aoSair, aoExpirar }) {
   const [painel, setPainel] = useState(null); // faturas do cartão
   const [filtro, setFiltro] = useState({});
   const [oculto, setOculto] = useState(lerOculto);
+  const [lancando, setLancando] = useState(false);
   const [aberto, setAberto] = useState(null);
   const [aviso, setAviso] = useState(null); // { linhas, erro? }
   const [importando, setImportando] = useState(false);
@@ -230,10 +232,14 @@ export default function Painel({ categorias, aoSair, aoExpirar }) {
         {aba === 'categorias' && <Categorias {...comuns} />}
         {aba === 'banco' && (
           <Banco sincronizacao={sincronizacao} buscando={buscando} aoBuscar={() => buscarNoBanco(true)}
-            importando={importando} aoEnviar={enviarArquivos} aoSair={aoSair} />
+            importando={importando} aoEnviar={enviarArquivos} aoSair={aoSair} aoFalhar={tratar} />
         )}
       </main>
 
+      <button className="lancar-botao" onClick={() => setLancando(true)}><Plus size={22} aria-hidden="true" /> Lançar</button>
+      {lancando && (
+        <Lancar aoLancar={async () => { await carregar(); setAviso({ linhas: ['Gasto lançado.'] }); }} aoFechar={() => setLancando(false)} />
+      )}
       {avisoNaTela}
       {aberto && (
         <Detalhe key={aberto.id} transacao={aberto} categorias={categorias} aoFalhar={tratar}

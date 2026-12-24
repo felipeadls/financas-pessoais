@@ -135,6 +135,14 @@ export default function Cartao({ painel, cartoes, categoriaDe, aoAbrir, aoFalhar
             </p>
           </Linha>
         )}
+        {fatura.semDetalhe <= -1 && (
+          <Linha titulo="Correção do banco" total={fatura.semDetalhe} aberta={aberta === 'SEM_DETALHE'} aoAlternar={() => alternar('SEM_DETALHE')}>
+            <p className="linha-vazia">
+              Há um lançamento feito na hora que o Nubank cancelou ou cobrou com outro valor. O total acima segue o banco. Procure o que
+              está como &ldquo;aguardando banco&rdquo; e remova.
+            </p>
+          </Linha>
+        )}
         {fatura.semDetalhe >= 1 && (
           <Linha titulo="Compras ainda sem detalhe" total={fatura.semDetalhe} aberta={aberta === 'SEM_DETALHE'} aoAlternar={() => alternar('SEM_DETALHE')}>
             <p className="linha-vazia">

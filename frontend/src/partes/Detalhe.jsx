@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, X } from 'lucide-react';
-import { aplicarAosIguais, buscarSugestoes, identificar, mudarCategoria } from '../api.js';
+import { aplicarAosIguais, buscarSugestoes, identificar, mudarCategoria, removerLancamento } from '../api.js';
 import { IconeCategoria } from '../categorias.jsx';
 import { diaPorExtenso, parcelaDe, reais, separarDescricao } from '../formato.js';
 
@@ -23,6 +23,8 @@ export default function Detalhe({ transacao, categorias, aoMudar, aoFalhar, aoFe
   });
   const [campos, setCampos] = useState(salvo);
   const [acabouDeSalvar, setAcabouDeSalvar] = useState(false);
+  const [confirmando, setConfirmando] = useState(false);
+  const removido = useRef(false);
   const [sugestoes, setSugestoes] = useState({ pessoas: [], fontes: [] });
   const mudou = Object.keys(campos).some((c) => campos[c].trim() !== salvo[c]);
   const entrou = transacao.valor > 0;
@@ -53,10 +55,22 @@ export default function Detalhe({ transacao, categorias, aoMudar, aoFalhar, aoFe
     executar(gravar);
   };
 
+  const remover = () => {
+    if (!confirmando) {
+      setConfirmando(true);
+      return;
+    }
+    removido.current = true;
+    executar(async () => {
+      await removerLancamento(transacao.id);
+      janela.current?.close();
+    });
+  };
+
   // Fechar não descarta o que foi digitado
   const fechar = async () => {
     aoFechar();
-    if (!mudou) return;
+    if (!mudou || removido.current) return;
     try {
       await identificar(transacao.id, campos);
       await aoMudar();
@@ -110,7 +124,15 @@ export default function Detalhe({ transacao, categorias, aoMudar, aoFalhar, aoFe
         {parcelaDe(transacao) && (
           <p className="secundario">Parcela {parcelaDe(transacao)}</p>
         )}
-        {transacao.pendente && <p className="secundario">Ainda em fatura aberta. O banco pode ajustar o valor.</p>}
+        {transacao.provisorio && (
+          <div className="provisorio">
+            <p>Lançado na hora. Quando o Nubank enviar esta compra, a versão dele entra no lugar e mantém o que você identificou.</p>
+            <button className="link" disabled={ocupado} onClick={remover}>
+              {confirmando ? 'Toque de novo para remover' : 'Remover este lançamento'}
+            </button>
+          </div>
+        )}
+        {transacao.pendente && !transacao.provisorio && <p className="secundario">Ainda em fatura aberta. O banco pode ajustar o valor.</p>}
         {detalhe && <p className="secundario descricao-completa">{transacao.descricao}</p>}
 
         <form className="identificacao" onSubmit={salvar}>
