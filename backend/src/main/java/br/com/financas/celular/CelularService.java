@@ -84,7 +84,7 @@ public class CelularService {
         String nome = loja == null || loja.isBlank() ? "Compra com Apple Pay" : cortar(loja);
         guardada.usar();
         if (!acabouDeEntrar(reais, nome)) {
-            gravar(Conta.CARTAO_CREDITO, reais, nome);
+            gravar(Conta.CARTAO_CREDITO, reais, nome, true);
         }
         return "Lançado: R$ " + reais.toPlainString().replace('.', ',') + " em " + nome;
     }
@@ -95,7 +95,8 @@ public class CelularService {
             throw new IllegalArgumentException("Informe onde foi o gasto.");
         }
         String descricao = meio == Meio.PIX ? "Pix enviado - " + cortar(nome) : cortar(nome);
-        gravar(meio == Meio.CARTAO ? Conta.CARTAO_CREDITO : Conta.CONTA_CORRENTE, ValorEmReais.ler(valor), descricao);
+        gravar(meio == Meio.CARTAO ? Conta.CARTAO_CREDITO : Conta.CONTA_CORRENTE, ValorEmReais.ler(valor), descricao,
+            false);
     }
 
     /** Só apaga provisórios: o que veio do banco continua lá. */
@@ -106,14 +107,16 @@ public class CelularService {
         transacoes.deleteAll(List.of(t));
     }
 
-    private void gravar(Conta conta, BigDecimal valor, String descricao) {
+    private void gravar(Conta conta, BigDecimal valor, String descricao, boolean variavel) {
         var lancamento = new Lancamento(conta, LocalDate.now(BRASILIA), valor.negate(), descricao, null, false, true,
             null, null);
         Categoria categoria = regras.findById(Categorizador.estabelecimento(descricao))
             .map(r -> r.getCategoria()).orElseGet(() -> Categorizador.sugerir(lancamento));
         byte[] sorteio = new byte[16];
         new SecureRandom().nextBytes(sorteio);
-        transacoes.save(new Transacao("celular-" + HexFormat.of().formatHex(sorteio), lancamento, categoria, Origem.CELULAR));
+        var nova = new Transacao("celular-" + HexFormat.of().formatHex(sorteio), lancamento, categoria, Origem.CELULAR);
+        nova.marcarVariavel(variavel);
+        transacoes.save(nova);
     }
 
     /** O atalho pode disparar duas vezes para o mesmo pagamento. */

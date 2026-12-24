@@ -97,6 +97,7 @@ public class ImportacaoService {
             Transacao nova = new Transacao(chaves.get(i), lancamento, categoria, origem);
             if (anterior != null) {
                 nova.identificar(anterior.getAnotacao(), anterior.getPessoa(), anterior.getFonte());
+                nova.marcarVariavel(anterior.isVariavel());
             }
             novas.add(nova);
         }

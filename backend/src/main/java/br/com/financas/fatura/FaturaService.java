@@ -25,13 +25,13 @@ import br.com.financas.transacao.Transacao;
 import br.com.financas.transacao.TransacaoRepository;
 import br.com.financas.transacao.TransacaoService;
 
-/** Mostra o cartão do jeito que ele é cobrado: por fatura, dividida em parcelas, compras e Pix no crédito. */
+/** Mostra o cartão do jeito que ele é cobrado: por fatura, dividida em parcelas, compras, compras variáveis e Pix no crédito. */
 @Service
 public class FaturaService {
 
     private static final int MESES_ANALISADOS = 13;
 
-    public enum Grupo { PARCELA, COMPRA, PIX, PAGAMENTO }
+    public enum Grupo { PARCELA, COMPRA, VARIAVEL, PIX, PAGAMENTO }
 
     /**
      * @param vencimento null quando não se sabe, como em arquivos importados, que ficam agrupados por mês
@@ -43,7 +43,7 @@ public class FaturaService {
      */
     public record Resumo(String mes, LocalDate vencimento, boolean aberta, BigDecimal total, BigDecimal parcelas,
                          BigDecimal compras, BigDecimal pix, BigDecimal ajustes, BigDecimal pago, BigDecimal falta,
-                         BigDecimal previsto, BigDecimal semDetalhe) {
+                         BigDecimal previsto, BigDecimal semDetalhe, BigDecimal variaveis) {
     }
 
     public record Previsao(String mes, BigDecimal total) {
@@ -253,7 +253,8 @@ public class FaturaService {
                 .subtract(aberta.total().subtract(depoisDoEnvio)).max(antesDoEnvio.negate());
         }
         resumos.set(0, new Resumo(aberta.mes(), aberta.vencimento(), true, aberta.total().add(semDetalhe), aberta.parcelas(),
-            aberta.compras(), aberta.pix(), aberta.ajustes(), adiantado, aberta.falta(), aberta.previsto(), semDetalhe));
+            aberta.compras(), aberta.pix(), aberta.ajustes(), adiantado, aberta.falta(), aberta.previsto(), semDetalhe,
+            aberta.variaveis()));
     }
 
     private static boolean jaEstaNoLimite(Transacao t, Cartao c) {
@@ -273,12 +274,13 @@ public class FaturaService {
         BigDecimal parcelas = somas.getOrDefault(Grupo.PARCELA, BigDecimal.ZERO);
         BigDecimal compras = somas.getOrDefault(Grupo.COMPRA, BigDecimal.ZERO);
         BigDecimal pix = somas.getOrDefault(Grupo.PIX, BigDecimal.ZERO);
-        BigDecimal soma = parcelas.add(compras).add(pix);
+        BigDecimal variaveis = somas.getOrDefault(Grupo.VARIAVEL, BigDecimal.ZERO);
+        BigDecimal soma = parcelas.add(compras).add(variaveis).add(pix);
         BigDecimal total = periodo.totalDoBanco() == null ? soma : periodo.totalDoBanco();
         return new Resumo(periodo.mes(), periodo.vencimento(), periodo.aberta(), total, parcelas, compras, pix,
             total.subtract(soma), pago,
             periodo.totalDoBanco() == null ? BigDecimal.ZERO : total.subtract(pago).max(BigDecimal.ZERO), previsto,
-            BigDecimal.ZERO);
+            BigDecimal.ZERO, variaveis);
     }
 
     private static Grupo grupo(Transacao t) {
@@ -288,6 +290,9 @@ public class FaturaService {
         if (t.getCategoria() == Categoria.PIX_CREDITO) {
             return Grupo.PIX;
         }
-        return Parcelamentos.ehParcela(t.getTotalParcelas(), t.getDescricao()) ? Grupo.PARCELA : Grupo.COMPRA;
+        if (Parcelamentos.ehParcela(t.getTotalParcelas(), t.getDescricao())) {
+            return Grupo.PARCELA;
+        }
+        return t.isVariavel() ? Grupo.VARIAVEL : Grupo.COMPRA;
     }
 }

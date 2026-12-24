@@ -41,6 +41,9 @@ public class FinancasController {
     public record Identificacao(String anotacao, String pessoa, String fonte) {
     }
 
+    public record Variavel(boolean variavel) {
+    }
+
     public record Erro(String mensagem) {
     }
 
@@ -93,6 +96,12 @@ public class FinancasController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void identificar(@PathVariable("id") Long id, @RequestBody Identificacao nova) {
         transacoes.identificar(id, nova.anotacao(), nova.pessoa(), nova.fonte());
+    }
+
+    @PatchMapping("/transacoes/{id}/variavel")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void marcarVariavel(@PathVariable("id") Long id, @RequestBody Variavel nova) {
+        transacoes.marcarVariavel(id, nova.variavel());
     }
 
     @GetMapping("/sugestoes")

@@ -1,4 +1,4 @@
-import { ArrowDownLeft, CircleHelp, CreditCard, Landmark, Layers, Send, ShoppingBag } from 'lucide-react';
+import { ArrowDownLeft, CircleHelp, CreditCard, Landmark, Layers, Send, ShoppingBag, Smartphone } from 'lucide-react';
 import { dataEHora, diaCurto, faltaIdentificar, nomeDoMes, proximoEnvio, reais, reaisCheios } from '../formato.js';
 import { IconeCategoria } from '../categorias.jsx';
 import Grafico from '../partes/Grafico.jsx';
@@ -77,6 +77,8 @@ export default function Inicio({ resumo, transacoes, categoriaDe, painel, aoEsco
             <Quadro cor="parcelas" Icone={Layers} titulo="Parcelas" valor={fatura.parcelas} aoAbrir={() => aoIr('cartao')} />
             <Quadro cor="compras" Icone={ShoppingBag} titulo="Gastos gerais" valor={fatura.compras}
               aoAbrir={() => aoIr('lancamentos', { onde: 'CARTAO_CREDITO', tipo: 'GASTO' })} />
+            <Quadro cor="variaveis" Icone={Smartphone} titulo="Compras variáveis" valor={fatura.variaveis}
+              nota="Pagas com Apple Pay" aoAbrir={() => aoIr('lancamentos', { variavel: true })} />
             {fatura.pix >= 1 && (
               <Quadro cor="pix" Icone={Send} titulo="Pix no crédito" valor={fatura.pix} aoAbrir={() => aoIr('cartao')} />
             )}

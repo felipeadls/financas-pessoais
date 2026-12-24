@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, X } from 'lucide-react';
-import { aplicarAosIguais, buscarSugestoes, identificar, mudarCategoria, removerLancamento } from '../api.js';
+import { aplicarAosIguais, buscarSugestoes, identificar, marcarVariavel, mudarCategoria, removerLancamento } from '../api.js';
 import { IconeCategoria } from '../categorias.jsx';
 import { diaPorExtenso, parcelaDe, reais, separarDescricao } from '../formato.js';
 
@@ -23,6 +23,7 @@ export default function Detalhe({ transacao, categorias, aoMudar, aoFalhar, aoFe
   });
   const [campos, setCampos] = useState(salvo);
   const [acabouDeSalvar, setAcabouDeSalvar] = useState(false);
+  const [variavel, setVariavel] = useState(transacao.variavel);
   const [confirmando, setConfirmando] = useState(false);
   const removido = useRef(false);
   const [sugestoes, setSugestoes] = useState({ pessoas: [], fontes: [] });
@@ -54,6 +55,11 @@ export default function Detalhe({ transacao, categorias, aoMudar, aoFalhar, aoFe
     e.preventDefault();
     executar(gravar);
   };
+
+  const alternarVariavel = () => executar(async () => {
+    await marcarVariavel(transacao.id, !variavel);
+    setVariavel(!variavel);
+  });
 
   const remover = () => {
     if (!confirmando) {
@@ -161,6 +167,13 @@ export default function Detalhe({ transacao, categorias, aoMudar, aoFalhar, aoFe
             <span role="status">{acabouDeSalvar && <><Check size={18} aria-hidden="true" /> Salvo</>}</span>
           </div>
         </form>
+
+        {transacao.conta === 'CARTAO_CREDITO' && !parcelaDe(transacao) && (
+          <label className="alternar">
+            <span><strong>Compra variável</strong> Soma no grupo Compras variáveis da fatura</span>
+            <input type="checkbox" checked={variavel} disabled={ocupado} onChange={alternarVariavel} />
+          </label>
+        )}
 
         <h3 className="titulo-categoria">Categoria</h3>
         {iguais !== null && (

@@ -9,6 +9,7 @@ import { Item } from '../partes/Lista.jsx';
 const LINHAS = [
   ['PARCELA', 'parcelas', 'Parcelas'],
   ['COMPRA', 'compras', 'Gastos gerais'],
+  ['VARIAVEL', 'variaveis', 'Compras variáveis'],
   ['PIX', 'pix', 'Pix no crédito'],
 ];
 const MESES_PREVISTOS = 6;
@@ -159,7 +160,7 @@ export default function Cartao({ painel, cartoes, categoriaDe, aoAbrir, aoFalhar
       {fatura.aberta && bancoEm && (
         <p className="secundario conferencia">
           Total exato: <strong className="numero">{reais(fatura.total)}</strong>. Dados enviados pelo Nubank em {dataEHora(bancoEm)};
-          compras feitas depois disso ainda não aparecem.
+          depois disso, só aparece o que foi lançado na hora.
         </p>
       )}
 

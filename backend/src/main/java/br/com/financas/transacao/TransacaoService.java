@@ -26,12 +26,13 @@ public class TransacaoService {
 
     public record Item(Long id, LocalDate data, BigDecimal valor, String descricao, Conta conta, Categoria categoria,
                        boolean pendente, Integer parcela, Integer totalParcelas,
-                       String anotacao, String pessoa, String fonte, boolean provisorio) {
+                       String anotacao, String pessoa, String fonte, boolean provisorio,
+                       boolean variavel) {
 
         public static Item de(Transacao t) {
             return new Item(t.getId(), t.getData(), t.getValor(), t.getDescricao(), t.getConta(), t.getCategoria(),
                 t.isPendente(), t.getParcela(), t.getTotalParcelas(),
-                t.getAnotacao(), t.getPessoa(), t.getFonte(), t.isProvisorio());
+                t.getAnotacao(), t.getPessoa(), t.getFonte(), t.isProvisorio(), t.isVariavel());
         }
     }
 
@@ -143,6 +144,11 @@ public class TransacaoService {
     @Transactional
     public void identificar(Long id, String anotacao, String pessoa, String fonte) {
         buscar(id).identificar(anotacao, pessoa, fonte);
+    }
+
+    @Transactional
+    public void marcarVariavel(Long id, boolean variavel) {
+        buscar(id).marcarVariavel(variavel);
     }
 
     @Transactional(readOnly = true)

@@ -191,11 +191,16 @@ class FinancasApplicationTests {
         String comProvisorio = pedir("GET", "/api/faturas", null, null).body();
         assertTrue(comProvisorio.contains("\"aberta\":true,\"total\":" + totalAberto.add(new BigDecimal("1107.60"))), comProvisorio);
         assertTrue(pedir("GET", "/api/faturas/2027-01", null, null).body().contains("\"provisorio\":true"));
+        assertTrue(comProvisorio.contains("\"variaveis\":1012.34"), comProvisorio);
 
         importacao.importar(List.of(cobranca(LocalDate.now().toString(), "-1012.34", "PADARIA NOVA SP", null, null, null)),
             Origem.PLUGGY);
         String confirmado = pedir("GET", "/api/faturas/2027-01", null, null).body();
         assertTrue(confirmado.contains("PADARIA NOVA SP") && !confirmado.contains("\"provisorio\":true"), confirmado);
+        assertTrue(confirmado.contains("\"grupo\":\"VARIAVEL\""), confirmado); // continua no grupo depois de confirmada
+        String idDaPadaria = confirmado.replaceFirst("(?s).*\"id\":(\\d+),[^{}]*PADARIA NOVA SP.*", "$1");
+        assertEquals(204, pedir("PATCH", "/api/transacoes/" + idDaPadaria + "/variavel", JSON, "{\"variavel\":false}").statusCode());
+        assertFalse(pedir("GET", "/api/faturas/2027-01", null, null).body().contains("\"grupo\":\"VARIAVEL\""));
 
         assertEquals(400, pedir("POST", "/api/celular/lancamentos", JSON,
             "{\"valor\":\"US$ 3\",\"nome\":\"Café\",\"meio\":\"CARTAO\"}").statusCode());

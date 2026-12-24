@@ -51,6 +51,13 @@ export const identificar = (id, dados) =>
     body: JSON.stringify(dados),
   });
 
+export const marcarVariavel = (id, variavel) =>
+  chamar(`/transacoes/${id}/variavel`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ variavel }),
+  });
+
 export const buscarSugestoes = () => chamar('/sugestoes');
 
 export const lancar = (dados) =>

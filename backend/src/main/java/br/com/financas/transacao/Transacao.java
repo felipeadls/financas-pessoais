@@ -75,6 +75,9 @@ public class Transacao {
     @Column(length = 120)
     private String fonte;
 
+    /** Compra do dia a dia: as do Apple Pay entram assim, e a pessoa pode marcar outras. Null equivale a não. */
+    private Boolean variavel;
+
     /** Quando entrou no app; null nas linhas anteriores a este campo. */
     private Instant criadoEm;
 
@@ -124,6 +127,14 @@ public class Transacao {
 
     public String getFonte() {
         return fonte;
+    }
+
+    public void marcarVariavel(boolean variavel) {
+        this.variavel = variavel;
+    }
+
+    public boolean isVariavel() {
+        return Boolean.TRUE.equals(variavel);
     }
 
     public boolean isProvisorio() {

@@ -19,6 +19,7 @@
   --recebido: #0b7a4b;
   --parcelas: #e4572e;
   --compras: #4a37e6;
+  --variaveis: #b07c00;
   --pix: #0c97a3;
   --barra: #4a37e6;
   --l-fundo: .93;
@@ -44,6 +45,7 @@
     --recebido: #6fd8a5;
     --parcelas: #ee6f45;
     --compras: #7f70f5;
+    --variaveis: #c08a10;
     --pix: #1c9fa9;
     --barra: #7f70f5;
     --l-fundo: .36;
@@ -222,6 +224,10 @@ button:disabled { cursor: default; opacity: .45; }
 .identificacao .acoes { display: flex; align-items: center; gap: .8rem; }
 .identificacao [role='status'] { display: inline-flex; align-items: center; gap: .3rem; font-weight: 600; }
 .titulo-categoria + fieldset { margin-top: .6rem; }
+
+.alternar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 1rem; padding: .8rem 1rem; border-radius: 14px; background: var(--fundo); cursor: pointer; }
+.alternar strong { display: block; }
+.alternar input { flex: none; width: 1.5rem; height: 1.5rem; accent-color: var(--acao); }
 
 /* Lançar na hora */
 .lancar-botao { position: fixed; right: 1rem; bottom: calc(5.25rem + env(safe-area-inset-bottom)); z-index: 4; display: flex; align-items: center; gap: .35rem; min-height: 3.25rem; padding: 0 1.2rem 0 1rem; border-radius: 999px; background: var(--viva); color: #1c1740; font-weight: 700; box-shadow: 0 4px 16px rgb(15 10 45 / .28); }
