@@ -114,7 +114,7 @@ class FinancasApplicationTests {
             compra("2026-12-03", "-52.30", "IFOOD *RESTAURANTE"),
             compra("2026-12-06", "-7.00", "Padaria")), Origem.PLUGGY);
         assertEquals(2, daPluggy.novas());
-        assertEquals("{\"configurada\":false,\"sucessoEm\":null,\"vencida\":true}",
+        assertEquals("{\"configurada\":false,\"sucessoEm\":null,\"vencida\":true,\"bancoEm\":null}",
             pedir("GET", "/api/sincronizacao", null, null).body());
 
         // Um Pix já gravado como gasto sai do total quando o banco informa que foi para a mesma pessoa

@@ -1,5 +1,5 @@
 import { LogOut, RefreshCw } from 'lucide-react';
-import { dataEHora } from '../formato.js';
+import { dataEHora, proximoEnvio } from '../formato.js';
 import Importar from '../partes/Importar.jsx';
 
 export default function Banco({ sincronizacao, buscando, aoBuscar, importando, aoEnviar, aoSair }) {
@@ -12,15 +12,20 @@ export default function Banco({ sincronizacao, buscando, aoBuscar, importando, a
             <h2>Atualização automática</h2>
             <p>
               {sincronizacao.sucessoEm
-                ? `Última atualização em ${dataEHora(sincronizacao.sucessoEm)}.`
+                ? `O app procurou novidades em ${dataEHora(sincronizacao.sucessoEm)}.`
                 : 'Ainda não houve uma atualização completa.'}
             </p>
+            {sincronizacao.bancoEm && (
+              <p>
+                Último envio do Nubank: <strong>{dataEHora(sincronizacao.bancoEm)}</strong>. {proximoEnvio(sincronizacao.bancoEm)}
+              </p>
+            )}
             <p className="secundario">
-              O app busca uma vez por dia. Compras novas aparecem depois que o banco confirma, o que pode levar um dia ou mais.
+              O Nubank envia os dados uma vez por dia ao Meu Pluggy, e o app lê de lá. O botão abaixo só traz o que já foi enviado.
             </p>
             <button className="botao" disabled={buscando} onClick={aoBuscar}>
               <RefreshCw size={18} className={buscando ? 'girando' : ''} aria-hidden="true" />
-              {buscando ? 'Buscando…' : 'Atualizar agora'}
+              {buscando ? 'Buscando…' : 'Procurar novidades'}
             </button>
           </section>
         )}

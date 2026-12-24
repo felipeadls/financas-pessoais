@@ -34,7 +34,7 @@ public class SincronizacaoController {
 
     /**
      * Chamado uma vez por dia pela Vercel (vercel.json), sem login. É seguro porque não devolve dados,
-     * não recebe parâmetros e só trabalha se a última tentativa tiver mais de 6 horas.
+     * não recebe parâmetros e só trabalha se a última tentativa tiver mais de 10 minutos.
      */
     @GetMapping("/api/agendamento/sincronizar")
     @ResponseStatus(HttpStatus.NO_CONTENT)

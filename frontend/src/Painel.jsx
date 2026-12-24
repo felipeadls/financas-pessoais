@@ -3,6 +3,7 @@ import { ChartNoAxesColumn, CreditCard, Eye, EyeOff, House, Landmark, List, X } 
 import {
   buscarCartoes, buscarFaturas, buscarResumo, buscarSincronizacao, buscarTransacoes, importar, NaoAutenticado, sincronizar,
 } from './api.js';
+import { dataEHora } from './formato.js';
 import Inicio from './abas/Inicio.jsx';
 import Lancamentos from './abas/Lancamentos.jsx';
 import Cartao from './abas/Cartao.jsx';
@@ -116,13 +117,16 @@ export default function Painel({ categorias, aoSair, aoExpirar }) {
     }
   }, [tratar]);
 
-  const buscarNoBanco = useCallback(async () => {
+  // pedido: a pessoa tocou no botão, então também merece saber quando não há novidade
+  const buscarNoBanco = useCallback(async (pedido = false) => {
     setBuscando(true);
     try {
       const { novas } = await sincronizar();
-      setAviso({ linhas: [novas === 0 ? 'Tudo em dia com o banco.' : `${plural(novas, 'lançamento novo', 'lançamentos novos')} do banco.`] });
       await carregar();
-      setSincronizacao(await buscarSincronizacao());
+      const situacao = await buscarSincronizacao();
+      setSincronizacao(situacao);
+      if (novas > 0) setAviso({ linhas: [`${plural(novas, 'lançamento novo', 'lançamentos novos')} do banco.`] });
+      else if (pedido) setAviso({ linhas: [`Nada novo. ${situacao.bancoEm ? `O último envio do Nubank foi em ${dataEHora(situacao.bancoEm)}.` : ''}`] });
     } catch (e) {
       tratar(e);
     } finally {
@@ -195,7 +199,7 @@ export default function Painel({ categorias, aoSair, aoExpirar }) {
               <li>Escolha os arquivos aqui. Pode ser mais de um de uma vez.</li>
             </ol>
             <Importar ocupado={importando} aoEnviar={enviarArquivos} />
-            {sincronizacao?.configurada && <button className="link" onClick={buscarNoBanco}>Buscar no banco</button>}
+            {sincronizacao?.configurada && <button className="link" onClick={() => buscarNoBanco(true)}>Buscar no banco</button>}
           </>
         )}
         {avisoNaTela}
@@ -220,12 +224,12 @@ export default function Painel({ categorias, aoSair, aoExpirar }) {
         onClick={alternarOculto}>{oculto ? <EyeOff size={22} /> : <Eye size={22} />}</button>
 
       <main className={`conteudo aba-${aba}`} aria-busy={carregando}>
-        {aba === 'inicio' && <Inicio {...comuns} />}
+        {aba === 'inicio' && <Inicio {...comuns} bancoEm={sincronizacao?.bancoEm} buscando={buscando} />}
         {aba === 'lancamentos' && <Lancamentos {...comuns} filtro={filtro} aoFiltrar={setFiltro} />}
         {aba === 'cartao' && <Cartao {...comuns} cartoes={cartoes} aoFalhar={tratar} />}
         {aba === 'categorias' && <Categorias {...comuns} />}
         {aba === 'banco' && (
-          <Banco sincronizacao={sincronizacao} buscando={buscando} aoBuscar={buscarNoBanco}
+          <Banco sincronizacao={sincronizacao} buscando={buscando} aoBuscar={() => buscarNoBanco(true)}
             importando={importando} aoEnviar={enviarArquivos} aoSair={aoSair} />
         )}
       </main>

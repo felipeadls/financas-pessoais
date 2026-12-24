@@ -1,5 +1,5 @@
 import { ArrowDownLeft, CircleHelp, CreditCard, Landmark, Layers, Send, ShoppingBag } from 'lucide-react';
-import { diaCurto, faltaIdentificar, nomeDoMes, reais, reaisCheios } from '../formato.js';
+import { dataEHora, diaCurto, faltaIdentificar, nomeDoMes, proximoEnvio, reais, reaisCheios } from '../formato.js';
 import { IconeCategoria } from '../categorias.jsx';
 import Grafico from '../partes/Grafico.jsx';
 import Meses from '../partes/Meses.jsx';
@@ -28,7 +28,7 @@ function prazos(resumo) {
 
 const somar = (transacoes) => transacoes.reduce((soma, t) => soma + t.valor, 0);
 
-export default function Inicio({ resumo, transacoes, categoriaDe, painel, aoEscolherMes, aoAbrir, aoIr }) {
+export default function Inicio({ resumo, transacoes, categoriaDe, painel, aoEscolherMes, aoAbrir, aoIr, bancoEm, buscando }) {
   const gastos = transacoes.filter((t) => categoriaDe[t.categoria].tipo === 'GASTO');
   const naConta = -somar(gastos.filter((t) => t.conta === 'CONTA_CORRENTE'));
   const noCartao = -somar(gastos.filter((t) => t.conta === 'CARTAO_CREDITO'));
@@ -55,6 +55,14 @@ export default function Inicio({ resumo, transacoes, categoriaDe, painel, aoEsco
           <Grafico meses={resumo.historico} atual={resumo.mes} aoEscolher={aoEscolherMes} />
         </div>
       </section>
+
+      {bancoEm && (
+        <p className="secundario conferencia" role="status">
+          {buscando ? 'Procurando novidades…' : (
+            <>Compras até <strong>{dataEHora(bancoEm)}</strong>, o último envio do Nubank. {proximoEnvio(bancoEm)}</>
+          )}
+        </p>
+      )}
 
       {pendente?.falta >= 1 && (
         <button className="alerta" onClick={() => aoIr('cartao')}>

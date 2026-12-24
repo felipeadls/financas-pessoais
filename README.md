@@ -57,7 +57,7 @@ O `Dockerfile` compila a tela, roda os testes e monta o servidor. O projeto prec
 
 Para a sincronização automática, crie em Settings → Environment Variables, como sensíveis: `PLUGGY_CLIENT_ID`, `PLUGGY_CLIENT_SECRET` e `PLUGGY_ITEM_ID`. Depois publique de novo.
 
-O app busca os lançamentos uma vez por dia, e também ao ser aberto se a última busca tiver mais de 6 horas.
+O app busca os lançamentos uma vez por dia, e também ao ser aberto se a última busca tiver mais de 10 minutos. Isso não traz compras na hora: o Meu Pluggy recebe os dados do banco a cada 24 horas, e o app só enxerga o que já chegou lá.
 
 Cada push na `main` publica uma versão nova. Se um teste falhar, a versão anterior continua no ar.
 

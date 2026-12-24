@@ -24,6 +24,12 @@ export const diaPorExtenso = (iso) =>
 export const dataEHora = (iso) =>
   new Date(iso).toLocaleString('pt-BR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
+/** O Meu Pluggy recebe os dados do banco a cada 24 horas. */
+export const proximoEnvio = (iso) => {
+  const proximo = new Date(new Date(iso).getTime() + 86400000);
+  return proximo < new Date() ? 'O próximo deve chegar a qualquer momento.' : `O próximo deve chegar por volta de ${dataEHora(proximo)}.`;
+};
+
 export function somarMes(mes, quantidade) {
   const [ano, m] = mes.split('-').map(Number);
   const total = ano * 12 + (m - 1) + quantidade;
