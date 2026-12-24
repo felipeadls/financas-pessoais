@@ -85,6 +85,13 @@ export const buscarFaturas = () => chamar('/faturas');
 
 export const buscarItensDaFatura = (mes) => chamar(`/faturas/${mes}`);
 
+export const nomearCompra = (dados) =>
+  chamar('/parcelas/nome', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(dados),
+  });
+
 export const sincronizar = () => chamar('/sincronizacao', { method: 'POST' });
 
 export function importar(arquivos) {

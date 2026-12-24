@@ -22,7 +22,7 @@ public final class Parcelamentos {
     /** Sem cobrança nova neste prazo, a compra foi quitada antes ou cancelada. */
     private static final int DIAS_SEM_COBRANCA = 62;
     /** Os centavos do arredondamento costumam ficar em uma das parcelas. */
-    private static final BigDecimal DIFERENCA_DE_VALOR = BigDecimal.ONE;
+    static final BigDecimal DIFERENCA_DE_VALOR = BigDecimal.ONE;
     private static final int FOLGA_EM_MESES = 2;
 
     private static final Pattern NO_FIM_DO_NOME =
@@ -59,6 +59,15 @@ public final class Parcelamentos {
     /** Se o lançamento é uma parcela, pelo banco ou pela descrição. */
     public static boolean ehParcela(Integer total, String descricao) {
         return total != null ? total > 1 : NO_FIM_DO_NOME.matcher(descricao).find();
+    }
+
+    /** Em quantas vezes foi a compra, pelo banco ou pela descrição; null se não for parcelada. */
+    public static Integer totalDeParcelas(Integer total, String descricao) {
+        if (total != null) {
+            return total;
+        }
+        Matcher m = NO_FIM_DO_NOME.matcher(descricao);
+        return m.find() ? Integer.valueOf(m.group(2)) : null;
     }
 
     private static List<Cobranca> ultimasDeCadaCompra(List<Cobranca> cobrancas) {

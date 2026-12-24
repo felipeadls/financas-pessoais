@@ -229,7 +229,7 @@ export default function Painel({ categorias, aoSair, aoExpirar }) {
       </main>
 
       <button className="lancar-botao" onClick={() => setLancando(true)}><Plus size={22} aria-hidden="true" /> Lançar</button>
-      {parcelasDe && <Parcelas {...parcelasDe} aoFalhar={tratar} aoFechar={() => setParcelasDe(null)} />}
+      {parcelasDe && <Parcelas {...parcelasDe} aoMudar={() => carregar(resumo.mes)} aoFalhar={tratar} aoFechar={() => setParcelasDe(null)} />}
       {lancando && (
         <Lancar aoLancar={async () => { await carregar(); setAviso({ linhas: ['Gasto lançado.'] }); }} aoFechar={() => setLancando(false)} />
       )}

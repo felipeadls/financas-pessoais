@@ -234,6 +234,11 @@ button:disabled { cursor: default; opacity: .45; }
 .valores button { display: flex; align-items: center; gap: .5rem; width: calc(100% + 2rem); min-height: 3rem; margin: -.8rem -1rem; padding: .8rem 1rem; text-align: left; }
 .valores button span { flex: 1; }
 .valores button:hover { background: var(--fundo); }
+.parcela-nome { display: flex; padding: 0; align-items: center; gap: .5rem; min-width: 0; min-height: 2.75rem; margin: -.6rem 0; text-align: left; }
+.parcela-nome svg { flex: none; color: var(--acao); }
+.parcela-editar { display: grid; gap: .6rem; }
+.parcela-editar label { display: grid; gap: .25rem; font-weight: 600; }
+.parcela-editar input { width: 100%; min-height: 2.9rem; padding: .5rem .8rem; border: 1px solid var(--tinta-2); border-radius: 10px; background: var(--papel); font-weight: 400; font-size: 1rem; }
 .linha-seta { flex: none; color: var(--tinta-2); }
 button.quadro:hover { background: color-mix(in oklab, var(--cor) 21%, var(--papel)); }
 .quadro-seta { margin-left: auto; opacity: .7; }

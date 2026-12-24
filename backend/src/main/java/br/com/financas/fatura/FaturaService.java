@@ -20,6 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 import br.com.financas.categoria.Categoria;
 import br.com.financas.categoria.Categorizador;
 import br.com.financas.extrato.Conta;
+import br.com.financas.parcelamento.Apelido;
+import br.com.financas.parcelamento.ApelidoRepository;
 import br.com.financas.parcelamento.Parcelamentos;
 import br.com.financas.parcelamento.Parcelamentos.Cobranca;
 import br.com.financas.parcelamento.Parcelamentos.Compra;
@@ -57,7 +59,8 @@ public class FaturaService {
     public record Parte(Grupo grupo, Categoria categoria, BigDecimal total) {
     }
 
-    public record ParcelaPrevista(String nome, int parcela, int totalParcelas, BigDecimal valor) {
+    /** apelido: o nome dado pela pessoa, ou null. */
+    public record ParcelaPrevista(String nome, int parcela, int totalParcelas, BigDecimal valor, String apelido) {
     }
 
     /** parcelas: da maior para a menor; somam o total. */
@@ -68,7 +71,8 @@ public class FaturaService {
     public record Painel(List<Resumo> faturas, List<Compra> parceladas, BigDecimal restante, List<Previsao> proximas) {
     }
 
-    public record ItemDaFatura(Grupo grupo, TransacaoService.Item transacao) {
+    /** apelido: só nas parcelas, o nome dado pela pessoa, ou null. */
+    public record ItemDaFatura(Grupo grupo, TransacaoService.Item transacao, String apelido) {
     }
 
     /**
@@ -87,11 +91,14 @@ public class FaturaService {
     private final TransacaoRepository transacoes;
     private final FaturaRepository faturas;
     private final CartaoRepository cartoes;
+    private final ApelidoRepository apelidos;
 
-    public FaturaService(TransacaoRepository transacoes, FaturaRepository faturas, CartaoRepository cartoes) {
+    public FaturaService(TransacaoRepository transacoes, FaturaRepository faturas, CartaoRepository cartoes,
+                         ApelidoRepository apelidos) {
         this.transacoes = transacoes;
         this.faturas = faturas;
         this.cartoes = cartoes;
+        this.apelidos = apelidos;
     }
 
     @Transactional(readOnly = true)
@@ -112,7 +119,8 @@ public class FaturaService {
         YearMonth atual = fechadas.isEmpty()
             ? YearMonth.from(hoje)
             : YearMonth.from(fechadas.getFirst().getVencimento()).plusMonths(1);
-        Map<YearMonth, List<ParcelaPrevista>> porFatura = distribuir(parceladas, fechamento, atual);
+        Map<YearMonth, List<ParcelaPrevista>> porFatura = distribuir(parceladas, fechamento, atual,
+            apelidos.findAll());
         BigDecimal previsto = somarParcelas(porFatura.getOrDefault(atual, List.of()));
 
         List<Resumo> resumos = periodos(doCartao, fechadas).stream()
@@ -135,9 +143,26 @@ public class FaturaService {
         Periodo periodo = periodos(semPagamentos(tudo), faturas.findAllByOrderByVencimentoDesc()).stream()
             .filter(p -> p.mes().equals(mes)).findFirst()
             .orElseThrow(() -> new NoSuchElementException("Esta fatura não existe mais. Atualize a página."));
+        List<Apelido> dados = apelidos.findAll();
         return tudo.stream().filter(t -> ehPagamento(t) ? periodo.paga().test(t) : periodo.contem().test(t))
-            .map(t -> new ItemDaFatura(grupo(t), TransacaoService.Item.de(t)))
+            .map(t -> new ItemDaFatura(grupo(t), TransacaoService.Item.de(t), apelido(dados, t.getDescricao(),
+                Parcelamentos.totalDeParcelas(t.getTotalParcelas(), t.getDescricao()), t.getValor().abs())))
             .toList();
+    }
+
+    /** Em branco, volta ao nome que veio do banco. */
+    @Transactional
+    public void nomearCompra(String descricao, int totalParcelas, BigDecimal valor, String texto) {
+        apelidos.deleteAll(apelidos.findAll().stream().filter(a -> a.serveEm(descricao, totalParcelas, valor)).toList());
+        String limpo = texto == null ? "" : texto.strip();
+        if (!limpo.isEmpty()) {
+            apelidos.save(new Apelido(descricao, totalParcelas, valor, limpo.substring(0, Math.min(limpo.length(), 80))));
+        }
+    }
+
+    private static String apelido(List<Apelido> apelidos, String descricao, Integer total, BigDecimal valor) {
+        return apelidos.stream().filter(a -> a.serveEm(descricao, total, valor)).map(Apelido::getTexto).findFirst()
+            .orElse(null);
     }
 
     /** Do mais novo para o mais antigo; vazio enquanto não há lançamentos. */
@@ -234,9 +259,11 @@ public class FaturaService {
         return parcelas.stream().map(ParcelaPrevista::valor).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
-    private static Map<YearMonth, List<ParcelaPrevista>> distribuir(List<Compra> parceladas, LocalDate fechamento, YearMonth atual) {
+    private static Map<YearMonth, List<ParcelaPrevista>> distribuir(List<Compra> parceladas, LocalDate fechamento,
+                                                                    YearMonth atual, List<Apelido> apelidos) {
         Map<YearMonth, List<ParcelaPrevista>> porFatura = new TreeMap<>();
         for (Compra compra : parceladas) {
+            String apelido = apelido(apelidos, compra.nome(), compra.total(), compra.valor());
             for (int i = 1; i <= compra.faltam(); i++) {
                 LocalDate data = compra.ultima().plusMonths(i);
                 int adiante = 0;
@@ -244,7 +271,8 @@ public class FaturaService {
                     adiante++;
                 }
                 porFatura.computeIfAbsent(atual.plusMonths(adiante), m -> new ArrayList<>())
-                    .add(new ParcelaPrevista(compra.nome(), compra.parcela() + i, compra.total(), compra.valor()));
+                    .add(new ParcelaPrevista(compra.nome(), compra.parcela() + i, compra.total(), compra.valor(),
+                        apelido));
             }
         }
         return porFatura;

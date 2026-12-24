@@ -172,6 +172,14 @@ class FinancasApplicationTests {
         assertTrue(conferido.contains("\"aberta\":true,\"total\":" + totalAberto.add(new BigDecimal("95.26"))), conferido);
 
         // Com faturas, o período do app é a fatura: a compra de 08/12 é de dezembro e a parcela de 13/12, de janeiro
+        // O nome dado a uma parcela vale para a compra toda, com a folga de centavos, e só para ela
+        String nomear = "{\"descricao\":\"Notebook 10/10\",\"totalParcelas\":10,\"valor\":370.40,\"nome\":\"%s\"}";
+        assertEquals(204, pedir("PATCH", "/api/parcelas/nome", JSON, nomear.formatted(" Meu notebook ")).statusCode());
+        assertTrue(pedir("GET", "/api/faturas/2027-01", null, null).body().contains("\"apelido\":\"Meu notebook\""));
+        assertTrue(pedir("GET", "/api/faturas/2026-12", null, null).body().contains("\"apelido\":\"Meu notebook\""));
+        assertEquals(204, pedir("PATCH", "/api/parcelas/nome", JSON, nomear.formatted("")).statusCode());
+        assertFalse(pedir("GET", "/api/faturas/2027-01", null, null).body().contains("Meu notebook"));
+
         String ciclo = pedir("GET", "/api/resumo", null, null).body();
         assertTrue(ciclo.contains("\"mes\":\"2027-01\",\"primeiroMes\":\"2026-12\",\"ultimoMes\":\"2027-01\","
             + "\"inicio\":\"2026-12-13\",\"fim\":\"2027-01-12\",\"vencimento\":\"2027-01-21\",\"aberta\":true,"
