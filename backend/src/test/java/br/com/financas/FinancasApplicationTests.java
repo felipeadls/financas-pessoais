@@ -98,6 +98,8 @@ class FinancasApplicationTests {
         String resumo = pedir("GET", "/api/resumo", null, null).body();
         assertTrue(resumo.contains("\"mes\":\"2026-12\""), resumo);
         assertTrue(resumo.contains("\"gastos\":82.30"), resumo);
+        assertTrue(resumo.contains("{\"categoria\":\"UBER\",\"total\":20.00,"), resumo);
+        assertTrue(resumo.contains("{\"categoria\":\"APPS_DE_COMIDA\",\"total\":62.30,"), resumo);
 
         String lista = pedir("GET", "/api/transacoes?mes=2026-12", null, null).body();
         assertTrue(lista.contains("\"data\":\"2026-12-05\""), lista);

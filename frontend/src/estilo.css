@@ -229,6 +229,14 @@ button:disabled { cursor: default; opacity: .45; }
 .alternar strong { display: block; }
 .alternar input { flex: none; width: 1.5rem; height: 1.5rem; accent-color: var(--acao); }
 
+.acompanhados { margin-top: 1.5rem; }
+.acompanhados h2 { font-size: 1.15rem; }
+.acompanhados .cabecalho .numero { font-size: 1.15rem; }
+.acompanhados .cartao { margin-top: .6rem; }
+.meses-do-app { padding: .3rem 1rem .6rem; }
+.meses-do-app button { display: grid; grid-template-columns: 1fr auto; gap: .2rem 1rem; width: 100%; min-height: 2.75rem; padding: .5rem 0; text-align: left; }
+.meses-do-app .trilho { grid-column: 1 / -1; }
+
 /* Lançar na hora */
 .lancar-botao { position: fixed; right: 1rem; bottom: calc(5.25rem + env(safe-area-inset-bottom)); z-index: 4; display: flex; align-items: center; gap: .35rem; min-height: 3.25rem; padding: 0 1.2rem 0 1rem; border-radius: 999px; background: var(--viva); color: #1c1740; font-weight: 700; box-shadow: 0 4px 16px rgb(15 10 45 / .28); }
 .lancar { display: grid; gap: 1rem; }

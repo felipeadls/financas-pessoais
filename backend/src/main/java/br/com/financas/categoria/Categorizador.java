@@ -1,8 +1,12 @@
 package br.com.financas.categoria;
 
+import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.regex.Pattern;
 
 import br.com.financas.extrato.Conta;
 import br.com.financas.extrato.Lancamento;
@@ -18,7 +22,7 @@ public final class Categorizador {
     private static final Map<Categoria, List<String>> TERMOS = new LinkedHashMap<>();
 
     static {
-        TERMOS.put(Categoria.RESTAURANTES, List.of("ifood", "ifd ", "uber eats", "ubereats", "rappi", "99food",
+        TERMOS.put(Categoria.RESTAURANTES, List.of("uber eats", "ubereats", "rappi",
             "ze delivery", "restaurante", "lanchonete", "pizza", "burger", "hamburg", "mcdonald", "mc donald",
             "burger king", "bk ", "subway", "habib", "giraffas", "padaria", "panificadora", "cafeteria", "cafe ",
             "sorvete", "acai", "churrasc", "sushi", "bar ", "outback", "spoleto", "lanches"));
@@ -33,7 +37,7 @@ public final class Categorizador {
         TERMOS.put(Categoria.MERCADO, List.of("supermercado", "mercado", "mercearia", "hortifruti", "atacadao",
             "assai", "carrefour", "pao de acucar", "extra ", "savegnago", "tenda atacado", "sams club", "acougue",
             "sacolao", "minimercado", "oxxo", "atacadista"));
-        TERMOS.put(Categoria.TRANSPORTE, List.of("uber", "99app", "99 pop", "99 ride", "99 tecnologia", "cabify",
+        TERMOS.put(Categoria.TRANSPORTE, List.of("cabify",
             "posto ", "auto posto", "ipiranga", "shell", "petrobras", "combustive", "estacionamento", "estapar",
             "sem parar", "semparar", "veloe", "conectcar", "pedagio", "metro ", "cptm", "bilhete unico", "sptrans",
             "blablacar", "buser", "clickbus", "viacao", "oficina", "auto pecas"));
@@ -54,7 +58,24 @@ public final class Categorizador {
     private static final List<String> MARCAS_DE_ASSINATURA = List.of("netflix", "primevideo", "prime video",
         "amazonprime", "amazon prime", "spotify", "disneyplus", "hbomax", "globoplay", "hostinger", "youtubepremium");
 
+    /** Gastos que a pessoa acompanha um a um. Uberlândia e Uberaba são cidades; Uber Eats era entrega de comida. */
+    private static final Map<Categoria, Pattern> ACOMPANHADAS = new EnumMap<>(Map.of(
+        Categoria.APPS_DE_COMIDA, Pattern.compile("ifood| ifd |99 ?food"),
+        Categoria.UBER, Pattern.compile(" uber(?!land|aba| ?eats)"),
+        Categoria.CORRIDAS_99, Pattern.compile("^ 99 $| 99 ?(app|pop|ride|taxi|moto|corrida|tecnologia|99)")));
+
     private Categorizador() {
+    }
+
+    public static Set<Categoria> acompanhadas() {
+        return ACOMPANHADAS.keySet();
+    }
+
+    /** A categoria do aplicativo, se a descrição for de um deles. */
+    public static Optional<Categoria> acompanhada(String descricao) {
+        String texto = " " + Texto.normalizar(descricao) + " ";
+        return ACOMPANHADAS.entrySet().stream().filter(e -> e.getValue().matcher(texto).find())
+            .map(Map.Entry::getKey).findFirst();
     }
 
     public static Categoria sugerir(Lancamento lancamento) {
@@ -76,6 +97,10 @@ public final class Categorizador {
             if (tem(texto, "pix ") || tem(texto, "transferencia")) {
                 return Categoria.PIX_CREDITO;
             }
+            Optional<Categoria> acompanhada = acompanhada(lancamento.descricao());
+            if (acompanhada.isPresent()) {
+                return acompanhada.get();
+            }
             return porTermo(texto, Categoria.OUTROS);
         }
 
@@ -95,6 +120,11 @@ public final class Categorizador {
         }
         if (entrada) {
             return tem(texto, "salario") ? Categoria.SALARIO : Categoria.OUTRAS_ENTRADAS;
+        }
+        // Vale também para Pix: pago pela conta, continua sendo gasto com o aplicativo
+        Optional<Categoria> acompanhada = acompanhada(lancamento.descricao());
+        if (acompanhada.isPresent()) {
+            return acompanhada.get();
         }
         // Pix para pessoas não passa pelos termos: "João Mercado" não é um supermercado.
         if (tem(texto, "transferencia") || tem(texto, "pix")) {

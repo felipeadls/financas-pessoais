@@ -24,7 +24,7 @@ public class SincronizacaoService {
     private static final Duration INTERVALO_AUTOMATICO = Duration.ofMinutes(10);
 
     /** Aumente quando a leitura passar a extrair algo novo: a próxima busca relê os 12 meses. */
-    private static final int VERSAO_DA_LEITURA = 8;
+    private static final int VERSAO_DA_LEITURA = 9;
 
     /**
      * @param sucessoEm quando o app leu a Pluggy; null enquanto nenhuma leitura deu certo
@@ -87,6 +87,9 @@ public class SincronizacaoService {
                 leitura.cartoes().stream().map(Cartao::getAtualizadoEm).toList(),
                 lancamentos.stream().map(Lancamento::data).max(LocalDate::compareTo).orElse(null));
             int novas = lancamentos.isEmpty() ? 0 : importacao.importar(lancamentos, Origem.PLUGGY).novas();
+            if (relerTudo) {
+                log.info("Categorias acompanhadas: {}", importacao.separarAcompanhadas());
+            }
             cartoes.saveAll(leitura.cartoes());
             faturas.saveAll(leitura.faturas());
             historico.save(new Sincronizacao(Instant.now(), Instant.now(), VERSAO_DA_LEITURA));

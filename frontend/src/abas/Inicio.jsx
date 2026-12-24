@@ -1,6 +1,7 @@
 import { ArrowDownLeft, CircleHelp, CreditCard, Landmark, Layers, Send, ShoppingBag, Smartphone } from 'lucide-react';
 import { dataEHora, diaCurto, faltaIdentificar, nomeDoMes, proximoEnvio, reais, reaisCheios } from '../formato.js';
 import { IconeCategoria } from '../categorias.jsx';
+import Acompanhados from '../partes/Acompanhados.jsx';
 import Grafico from '../partes/Grafico.jsx';
 import Meses from '../partes/Meses.jsx';
 import Numero from '../partes/Numero.jsx';
@@ -95,6 +96,7 @@ export default function Inicio({ resumo, transacoes, categoriaDe, painel, aoEsco
                 nota="Juros, adiantamentos e saldos" aoAbrir={() => aoIr('cartao')} />
             )}
           </div>
+          <Acompanhados lista={resumo.acompanhados} categoriaDe={categoriaDe} aoEscolherMes={aoEscolherMes} aoIr={aoIr} />
           <h2 className="titulo-quadros">Na sua conta, no mesmo período</h2>
         </>
       )}

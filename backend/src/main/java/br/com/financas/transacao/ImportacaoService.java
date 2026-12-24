@@ -35,6 +35,9 @@ public class ImportacaoService {
 
     private static final Set<Categoria> REVISAVEIS = Set.of(Categoria.OUTROS, Categoria.PIX, Categoria.COMPRAS);
 
+    private static final Set<Categoria> ONDE_FICAVAM =
+        Set.of(Categoria.RESTAURANTES, Categoria.TRANSPORTE, Categoria.PIX, Categoria.OUTROS);
+
     // Do pagamento até o banco enviar podem passar alguns dias, e a data oficial pode ser a do processamento
     private static final int DIAS_ANTES = 1;
     private static final int DIAS_DEPOIS = 7;
@@ -106,6 +109,27 @@ public class ImportacaoService {
 
         LocalDate ultima = lancamentos.stream().map(Lancamento::data).max(LocalDate::compareTo).orElseThrow();
         return new Resultado(novas.size(), lancamentos.size() - novas.size(), YearMonth.from(ultima).toString());
+    }
+
+    /**
+     * Leva o histórico de iFood, 99Food, 99 e Uber para as categorias próprias, criadas depois. Roda uma vez, para
+     * não desfazer escolhas futuras, e só mexe no que ainda está na categoria em que essas lojas caíam antes.
+     *
+     * @return quantos lançamentos cada categoria tem agora
+     */
+    @Transactional
+    public Map<Categoria, Long> separarAcompanhadas() {
+        Set<String> comRegra = regras.findAll().stream().map(Regra::getEstabelecimento).collect(Collectors.toSet());
+        List<Transacao> todas = transacoes.findAll();
+        for (Transacao t : todas) {
+            Categoria sugerida = sugestaoInicial(t);
+            if (Categorizador.acompanhadas().contains(sugerida) && ONDE_FICAVAM.contains(t.getCategoria())
+                && !comRegra.contains(t.getEstabelecimento())) {
+                t.mudarCategoria(sugerida);
+            }
+        }
+        return todas.stream().map(Transacao::getCategoria).filter(Categorizador.acompanhadas()::contains)
+            .collect(Collectors.groupingBy(c -> c, Collectors.counting()));
     }
 
     /** O lançamento do banco é a versão oficial deste provisório? Compra parcelada chega só com a primeira parcela. */

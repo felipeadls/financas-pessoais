@@ -1,5 +1,5 @@
 import {
-  ArrowLeftRight, Bus, Clapperboard, CreditCard, Ellipsis, GraduationCap, HandCoins, HeartPulse, House,
+  ArrowLeftRight, Bike, Bus, CarFront, CarTaxiFront, Clapperboard, CreditCard, Ellipsis, GraduationCap, HandCoins, HeartPulse, House,
   PiggyBank, QrCode, ReceiptText, RefreshCw, Send, ShoppingBag, ShoppingCart, UtensilsCrossed, Wallet,
 } from 'lucide-react';
 
@@ -8,6 +8,9 @@ const APARENCIA = {
   MERCADO: [ShoppingCart, 145],
   RESTAURANTES: [UtensilsCrossed, 40],
   TRANSPORTE: [Bus, 250],
+  APPS_DE_COMIDA: [Bike, 20],
+  UBER: [CarFront, 265],
+  CORRIDAS_99: [CarTaxiFront, 95],
   CASA: [House, 85],
   SAUDE: [HeartPulse, 15],
   EDUCACAO: [GraduationCap, 280],

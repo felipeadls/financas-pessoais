@@ -1,6 +1,7 @@
 package br.com.financas.transacao;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
@@ -9,12 +10,15 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import br.com.financas.categoria.Categoria;
 import br.com.financas.categoria.Categoria.Tipo;
+import br.com.financas.categoria.Categorizador;
 import br.com.financas.extrato.Conta;
 import br.com.financas.fatura.FaturaService;
 import br.com.financas.fatura.FaturaService.Ciclo;
@@ -43,6 +47,13 @@ public class TransacaoService {
     }
 
     /**
+     * @param media     por período já fechado, entre os do histórico; null quando não há nenhum
+     * @param historico do mais antigo ao mais novo, terminando no período mostrado
+     */
+    public record Acompanhado(Categoria categoria, BigDecimal total, BigDecimal media, List<GastoMes> historico) {
+    }
+
+    /**
      * @param mes           o da fatura, que é o do vencimento; do calendário quando não há faturas
      * @param totalDaFatura null quando o período é um mês do calendário
      * @param gastos        compras do cartão e da conta, sem o que já tinha sido contado antes, como fatura parcelada
@@ -50,7 +61,8 @@ public class TransacaoService {
     public record Resumo(String mes, String primeiroMes, String ultimoMes, LocalDate inicio, LocalDate fim,
                          LocalDate vencimento, boolean aberta, BigDecimal totalDaFatura, BigDecimal entradas,
                          BigDecimal gastos, BigDecimal pixEnviado,
-                         List<GastoCategoria> categorias, List<GastoMes> historico) {
+                         List<GastoCategoria> categorias, List<GastoMes> historico,
+                         List<Acompanhado> acompanhados) {
     }
 
     /** iguais: quantos outros lançamentos são do mesmo estabelecimento. */
@@ -84,7 +96,7 @@ public class TransacaoService {
         List<Ciclo> ciclos = faturas.ciclos();
         if (ciclos.isEmpty()) {
             return new Resumo(YearMonth.now().toString(), null, null, null, null, null, true, null, BigDecimal.ZERO,
-                BigDecimal.ZERO, BigDecimal.ZERO, List.of(), List.of());
+                BigDecimal.ZERO, BigDecimal.ZERO, List.of(), List.of(), List.of());
         }
         int posicao = 0;
         for (int i = 0; i < ciclos.size(); i++) {
@@ -120,7 +132,31 @@ public class TransacaoService {
 
         return new Resumo(ciclo.mes(), ciclos.getLast().mes(), ciclos.getFirst().mes(), ciclo.inicio(), ciclo.fim(),
             ciclo.vencimento(), ciclo.aberta(), ciclo.totalDaFatura(), entradas, gastosDe(ciclo), pixEnviado,
-            categorias, historico);
+            categorias, historico, acompanhar(ciclos.subList(posicao, Math.min(posicao + MESES_NO_HISTORICO, ciclos.size()))));
+    }
+
+    /** Recebe os períodos do mais novo para o mais antigo. */
+    private List<Acompanhado> acompanhar(List<Ciclo> ciclos) {
+        Map<Categoria, List<GastoMes>> historicos = new EnumMap<>(Categoria.class);
+        for (Ciclo ciclo : ciclos.reversed()) {
+            Map<Categoria, BigDecimal> gastos = doCiclo(ciclo).stream()
+                .filter(t -> Categorizador.acompanhadas().contains(t.getCategoria()))
+                .collect(Collectors.groupingBy(Transacao::getCategoria,
+                    Collectors.reducing(BigDecimal.ZERO, t -> t.getValor().negate(), BigDecimal::add)));
+            for (Categoria c : Categorizador.acompanhadas()) {
+                historicos.computeIfAbsent(c, x -> new ArrayList<>())
+                    .add(new GastoMes(ciclo.mes(), gastos.getOrDefault(c, BigDecimal.ZERO)));
+            }
+        }
+        // Um período em andamento puxaria a média para baixo
+        Set<String> fechados = ciclos.stream().filter(c -> !c.aberta()).map(Ciclo::mes).collect(Collectors.toSet());
+        return historicos.entrySet().stream().map(e -> {
+            List<BigDecimal> completos = e.getValue().stream().filter(g -> fechados.contains(g.mes()))
+                .map(GastoMes::total).toList();
+            BigDecimal media = completos.isEmpty() ? null : completos.stream().reduce(BigDecimal.ZERO, BigDecimal::add)
+                .divide(BigDecimal.valueOf(completos.size()), 2, RoundingMode.HALF_UP);
+            return new Acompanhado(e.getKey(), e.getValue().getLast().total(), media, e.getValue());
+        }).toList();
     }
 
     private BigDecimal gastosDe(Ciclo ciclo) {
