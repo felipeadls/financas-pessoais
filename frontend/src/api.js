@@ -83,6 +83,8 @@ export const buscarCartoes = () => chamar('/cartoes');
 
 export const buscarFaturas = () => chamar('/faturas');
 
+export const buscarItensDaFatura = (mes) => chamar(`/faturas/${mes}`);
+
 export const sincronizar = () => chamar('/sincronizacao', { method: 'POST' });
 
 export function importar(arquivos) {

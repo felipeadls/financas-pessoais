@@ -26,7 +26,7 @@ function prazos(resumo) {
 
 const somar = (transacoes) => transacoes.reduce((soma, t) => soma + t.valor, 0);
 
-export default function Inicio({ resumo, transacoes, categoriaDe, painel, aoEscolherMes, bancoEm, buscando }) {
+export default function Inicio({ resumo, transacoes, categoriaDe, painel, aoEscolherMes, bancoEm, buscando, aoVerParcelas }) {
   const emFatura = resumo.totalDaFatura !== null;
   const fatura = emFatura ? painel.faturas.find((f) => f.mes === resumo.mes) : null;
   const naConta = -somar(transacoes.filter((t) => t.conta === 'CONTA_CORRENTE' && categoriaDe[t.categoria].tipo === 'GASTO'));
@@ -74,7 +74,8 @@ export default function Inicio({ resumo, transacoes, categoriaDe, painel, aoEsco
         <Quadro cor="comida" Icone={Bike} titulo="iFood e 99Food" valor={acompanhado('APPS_DE_COMIDA')?.total ?? 0} nota={media('APPS_DE_COMIDA')} />
         <Quadro cor="corridas" Icone={CarFront} titulo="Uber e 99" valor={acompanhado('CORRIDAS')?.total ?? 0} nota={media('CORRIDAS')} />
         <Quadro cor="conta" Icone={RefreshCw} titulo="Assinaturas" valor={assinaturas} />
-        {fatura && <Quadro cor="parcelas" Icone={Layers} titulo="Parcelas" valor={fatura.parcelas} />}
+        {fatura && <Quadro cor="parcelas" Icone={Layers} titulo="Parcelas" valor={fatura.parcelas} nota="Toque para ver quais são"
+          aoAbrir={() => aoVerParcelas(fatura.mes)} />}
         {fatura && <Quadro cor="variaveis" Icone={Smartphone} titulo="Compras variáveis" valor={fatura.variaveis} nota="Pagas com Apple Pay" />}
       </div>
 

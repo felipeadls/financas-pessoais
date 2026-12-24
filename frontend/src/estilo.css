@@ -229,8 +229,18 @@ button:disabled { cursor: default; opacity: .45; }
 .alternar strong { display: block; }
 .alternar input { flex: none; width: 1.5rem; height: 1.5rem; accent-color: var(--acao); }
 
-.categorias li.item { border-radius: 0; }
-.categorias li.item:hover { background: none; }
+.categorias .item { border-radius: 0; }
+.categorias div.item:hover, .categorias li.item:hover { background: none; }
+.linha-seta { flex: none; color: var(--tinta-2); }
+button.quadro:hover { background: color-mix(in oklab, var(--cor) 21%, var(--papel)); }
+.quadro-seta { margin-left: auto; opacity: .7; }
+.parcelas { margin-top: 1rem; }
+.parcelas li { padding: .85rem 0; }
+.parcelas li:not(.categoria-linha) { display: grid; gap: .3rem; }
+.parcelas li + li { border-top: 1px solid var(--linha); }
+.parcelas .trilho { border-radius: 4px; background: var(--linha); overflow: hidden; }
+.parcelas .trilho .barra { border-radius: 0; background: var(--parcelas); }
+.parcelas .parcela-texto { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; }
 .total-nota { color: var(--tinta-2); font-size: .9rem; }
 .rodape-total { justify-content: space-between; font-weight: 700; font-size: 1.1rem; border-top: 2px solid var(--tinta) !important; border-radius: 0; }
 .conferir { margin: 0 -1rem; }

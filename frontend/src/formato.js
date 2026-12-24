@@ -62,9 +62,12 @@ export const nomeDoPeriodo = (resumo) =>
 
 export const semAcento = (texto) => texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-/** "5 de 12", do banco ou da própria descrição; vazio quando a compra não é parcelada. */
-export function parcelaDe({ parcela, totalParcelas, descricao }) {
-  if (totalParcelas > 1) return `${parcela} de ${totalParcelas}`;
+/** [5, 12], do banco ou da própria descrição; null quando a compra não é parcelada. */
+export function numerosDaParcela({ parcela, totalParcelas, descricao }) {
+  if (totalParcelas > 1) return [parcela, totalParcelas];
   const achado = descricao.match(/(?:parcela|parc\.?)\s*(\d{1,2})\s*(?:\/|de)\s*(\d{1,2})\s*$/i);
-  return achado ? `${Number(achado[1])} de ${Number(achado[2])}` : '';
+  return achado ? [Number(achado[1]), Number(achado[2])] : null;
 }
+
+/** "5 de 12", ou vazio. */
+export const parcelaDe = (transacao) => numerosDaParcela(transacao)?.join(' de ') ?? '';

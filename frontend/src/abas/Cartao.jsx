@@ -5,15 +5,15 @@ import Totais from '../partes/Totais.jsx';
 
 const GRUPOS = { PARCELA: 'Parcelas', VARIAVEL: 'Compras variáveis', PIX: 'Pix no crédito' };
 const ICONES = { PIX: 'PIX_CREDITO' };
-const NOTAS = { VARIAVEL: 'Pagas com Apple Pay' };
+const NOTAS = { VARIAVEL: 'Pagas com Apple Pay', PARCELA: 'Toque para ver quais são' };
 // O que a pessoa pediu para acompanhar aparece mesmo zerado
 const SEMPRE = ['APPS_DE_COMIDA', 'CORRIDAS', 'ASSINATURAS'];
 const MESES_PREVISTOS = 6;
 
-function dividir(fatura, categoriaDe) {
+function dividir(fatura, categoriaDe, aoVerParcelas) {
   const linhas = fatura.partes.map(({ grupo, categoria, total }) => (categoria
     ? { codigo: categoria, nome: categoriaDe[categoria].nome, total }
-    : { codigo: ICONES[grupo] ?? grupo, nome: GRUPOS[grupo], total, nota: NOTAS[grupo] }));
+    : { codigo: ICONES[grupo] ?? grupo, nome: GRUPOS[grupo], total, nota: NOTAS[grupo], aoAbrir: grupo === 'PARCELA' ? () => aoVerParcelas(fatura.mes) : undefined }));
   for (const codigo of SEMPRE) {
     if (!linhas.some((l) => l.codigo === codigo)) linhas.push({ codigo, nome: categoriaDe[codigo].nome, total: 0 });
   }
@@ -40,7 +40,7 @@ function situacao(f) {
   return f.pago > 0 ? `${vencimento} Paga.` : vencimento;
 }
 
-export default function Cartao({ painel, resumo, cartoes, categoriaDe, aoEscolherMes }) {
+export default function Cartao({ painel, resumo, cartoes, categoriaDe, aoEscolherMes, aoVerParcelas }) {
   const fatura = painel.faturas.find((f) => f.mes === resumo.mes);
   const bancoEm = cartoes.map((c) => c.atualizadoEm).filter(Boolean).sort()[0];
   const comLimite = cartoes.filter((c) => c.limite > 0 && c.disponivel !== null);
@@ -65,7 +65,7 @@ export default function Cartao({ painel, resumo, cartoes, categoriaDe, aoEscolhe
             )}
           </section>
           <h2 className="titulo-quadros">O que tem nesta fatura</h2>
-          <Totais linhas={dividir(fatura, categoriaDe)} rodape={{ nome: 'Total da fatura', total: fatura.total }} />
+          <Totais linhas={dividir(fatura, categoriaDe, aoVerParcelas)} rodape={{ nome: 'Total da fatura', total: fatura.total }} />
           <p className="secundario conferencia">
             Total exato: <strong className="numero">{reais(fatura.total)}</strong>.
             {fatura.aberta && bancoEm && ` Dados enviados pelo Nubank em ${dataEHora(bancoEm)}.`}
